@@ -189,13 +189,13 @@ function demoAPI() {
       const me = S.session ? store.get('users', S.session) : null;
       if (p === '/api/auth/login') {
         const u = findU(body.email);
-        if (!u) E(403, 'This email has not been given access. Contact your instructor.');
-        if (u.status !== 'active' || (u.expires && u.expires < today())) E(403, 'Your access is not active. Contact your instructor.');
+        if (!u) E(403, 'This email does not have access yet. Please contact the Corporate Doctor support team' + (CFG.supportEmail ? ' at ' + CFG.supportEmail : '') + '.');
+        if (u.status !== 'active' || (u.expires && u.expires < today())) E(403, 'Your access is not active. Please contact the Corporate Doctor support team.');
         if (!u.passwordHash) E(409, 'Set your password first: choose "First time / forgot password".');
         if (u.passwordHash !== body.password) E(401, 'Wrong password');
         S.session = u.id; u.lastLogin = new Date().toISOString(); store.put('users', u); persist(); return C.publicUser(u);
       }
-      if (p === '/api/auth/otp') { const u = findU(body.email); if (!u) E(403, 'This email has not been given access. Contact your instructor.'); if (u.status !== 'active') E(403, 'Your access is paused.'); S.pendingOtp = { email: u.email, code: '123456' }; persist(); return { sent: true, demoCode: '123456' }; }
+      if (p === '/api/auth/otp') { const u = findU(body.email); if (!u) E(403, 'This email does not have access yet. Please contact the Corporate Doctor support team' + (CFG.supportEmail ? ' at ' + CFG.supportEmail : '') + '.'); if (u.status !== 'active') E(403, 'Your access is paused.'); S.pendingOtp = { email: u.email, code: '123456' }; persist(); return { sent: true, demoCode: '123456' }; }
       if (p === '/api/auth/verify') { if (!S.pendingOtp || S.pendingOtp.email !== String(body.email).trim().toLowerCase() || body.code !== S.pendingOtp.code) E(401, 'That code is not valid'); const u = findU(body.email); S.session = u.id; delete S.pendingOtp; persist(); return C.publicUser(u); }
       if (p === '/api/auth/setpassword' || p === '/api/me/password') { if (!me) E(401, 'Please sign in'); if (String(body.password || '').length < 8) E(400, 'Password must be at least 8 characters'); me.passwordHash = body.password; store.put('users', me); persist(); return { ok: true }; }
       if (p === '/api/auth/logout') { S.session = null; persist(); return { ok: true }; }
@@ -223,7 +223,7 @@ function supabaseAPI() {
     if (!session) return null;
     const { data, error } = await sb.from('pv_allowlist').select('*').eq('email', session.user.email.toLowerCase()).maybeSingle();
     if (error) throw error;
-    if (!data || data.status !== 'active' || (data.expires && data.expires < today())) { await sb.auth.signOut(); E(403, data ? 'Your access is not active. Contact your instructor.' : 'Signed in, but no allowlist row was readable for ' + session.user.email + ' (step 3).'); }
+    if (!data || data.status !== 'active' || (data.expires && data.expires < today())) { await sb.auth.signOut(); E(403, data ? 'Your access is not active. Please contact the Corporate Doctor support team.' : 'Signed in, but no allowlist row was readable for ' + session.user.email + ' (step 3).'); }
     return data;
   }
   const toUser = r => ({ id: r.uno, email: r.email, name: r.name, role: r.role, status: r.status, batch: r.batch, expires: r.expires || '', created: r.created_at, lastLogin: r.last_login || '', activated: r.activated });
@@ -258,8 +258,8 @@ function supabaseAPI() {
     for (let i = 0; i < ups.length; i += 400) { const { error } = await sb.from('pv_docs').upsert(ups.slice(i, i + 400)); if (error) { loaded = false; E(500, 'Not saved: ' + error.message + '. Reloading your data.'); } }
     for (const d of dels) { const { error } = await sb.from('pv_docs').delete().eq('col', d.c).eq('id', d.id); if (error) { loaded = false; E(500, 'Not deleted: ' + error.message); } }
   }
-  const authErr = e => { const m = (e && e.message) || String(e); if (/Invalid login credentials/i.test(m)) return 'Wrong email or password. First time here? Use "First time / forgot password".'; if (/not been given access/i.test(m)) return 'This email has not been given access. Contact your instructor.'; if (/Database error/i.test(m)) return 'Supabase login error (step 2): ' + m; if (/expired|invalid/i.test(m) && /otp|token/i.test(m)) return 'That code is wrong or has expired. Request a new one.'; if (/rate limit|security purposes/i.test(m)) return 'Please wait a minute before requesting another code.'; return m; };
-  async function checkAccess(email) { const { data, error } = await sb.rpc('check_access', { p_email: email }); if (error) E(500, 'Access check failed: ' + error.message); if (data === 'not_found') E(403, 'This email has not been given access (step 1, checked: ' + email + '). Contact your instructor.'); if (data === 'paused') E(403, 'Your access is paused. Contact your instructor.'); if (data === 'expired') E(403, 'Your access has expired. Contact your instructor.'); }
+  const authErr = e => { const m = (e && e.message) || String(e); if (/Invalid login credentials/i.test(m)) return 'Wrong email or password. If you need help signing in, please contact the Corporate Doctor support team' + (CFG.supportEmail ? ' at ' + CFG.supportEmail : '') + '.'; if (/not been given access/i.test(m)) return 'This email does not have access yet. Please contact the Corporate Doctor support team' + (CFG.supportEmail ? ' at ' + CFG.supportEmail : '') + '.'; if (/Database error/i.test(m)) return 'Supabase login error (step 2): ' + m; if (/expired|invalid/i.test(m) && /otp|token/i.test(m)) return 'That code is wrong or has expired. Request a new one.'; if (/rate limit|security purposes/i.test(m)) return 'Please wait a minute before requesting another code.'; return m; };
+  async function checkAccess(email) { const { data, error } = await sb.rpc('check_access', { p_email: email }); if (error) E(500, 'Access check failed: ' + error.message); if (data === 'not_found') E(403, 'This email does not have access yet. Please contact the Corporate Doctor support team' + (CFG.supportEmail ? ' at ' + CFG.supportEmail : '') + '.'); if (data === 'paused') E(403, 'Your access is paused. Please contact the Corporate Doctor support team.'); if (data === 'expired') E(403, 'Your access has expired. Please contact the Corporate Doctor support team.'); }
   return {
     mode: 'supabase',
     async call(method, path, body = {}) {
@@ -366,7 +366,7 @@ function renderLogin(msg) {
   function signIn() {
     $('#lbody').innerHTML = `<form id="lf" novalidate><label class="f req"><span class="rq">Email</span><input id="le" type="email" autocomplete="email" required></label>
       <label class="f req" style="margin-top:10px"><span class="rq">Password</span><input id="lp" type="password" autocomplete="current-password" required></label>
-      <button class="btn pri" style="width:100%;margin-top:14px" id="lb">Sign in</button></form>${codeLogin ? '' : '<p class="muted small" style="margin-top:12px">Your instructor gives you your email and password. Forgot it? Ask your instructor to reset it. You can change your password after signing in (click your name, top right).</p>'}`;
+      <button class="btn pri" style="width:100%;margin-top:14px" id="lb">Sign in</button></form>${codeLogin ? '' : '<p class="muted small" style="margin-top:12px">Your instructor gives you your email and password. Forgot it? Contact the Corporate Doctor support team. You can change your password after signing in (click your name, top right).</p>'}`;
     $('#lf').onsubmit = async e => { e.preventDefault(); const b = $('#lb'); busy(b, true); say(''); try { ME = await api('POST', '/api/auth/login', { email: $('#le').value, password: $('#lp').value }); done(); } catch (er) { say(er.message); busy(b, false); } };
   }
   function otp() {
