@@ -223,7 +223,7 @@ function supabaseAPI() {
     if (!session) return null;
     const { data, error } = await sb.from('pv_allowlist').select('*').eq('email', session.user.email.toLowerCase()).maybeSingle();
     if (error) throw error;
-    if (!data || data.status !== 'active' || (data.expires && data.expires < today())) { await sb.auth.signOut(); E(403, 'Your access is not active. Contact your instructor.'); }
+    if (!data || data.status !== 'active' || (data.expires && data.expires < today())) { await sb.auth.signOut(); E(403, data ? 'Your access is not active. Contact your instructor.' : 'Signed in, but no allowlist row was readable for ' + session.user.email + ' (step 3).'); }
     return data;
   }
   const toUser = r => ({ id: r.uno, email: r.email, name: r.name, role: r.role, status: r.status, batch: r.batch, expires: r.expires || '', created: r.created_at, lastLogin: r.last_login || '', activated: r.activated });
@@ -258,13 +258,13 @@ function supabaseAPI() {
     for (let i = 0; i < ups.length; i += 400) { const { error } = await sb.from('pv_docs').upsert(ups.slice(i, i + 400)); if (error) { loaded = false; E(500, 'Not saved: ' + error.message + '. Reloading your data.'); } }
     for (const d of dels) { const { error } = await sb.from('pv_docs').delete().eq('col', d.c).eq('id', d.id); if (error) { loaded = false; E(500, 'Not deleted: ' + error.message); } }
   }
-  const authErr = e => { const m = (e && e.message) || String(e); if (/Invalid login credentials/i.test(m)) return 'Wrong email or password. First time here? Use "First time / forgot password".'; if (/not been given access|Database error/i.test(m)) return 'This email has not been given access. Contact your instructor.'; if (/expired|invalid/i.test(m) && /otp|token/i.test(m)) return 'That code is wrong or has expired. Request a new one.'; if (/rate limit|security purposes/i.test(m)) return 'Please wait a minute before requesting another code.'; return m; };
-  async function checkAccess(email) { const { data, error } = await sb.rpc('check_access', { p_email: email }); if (error) E(500, error.message); if (data === 'not_found') E(403, 'This email has not been given access. Contact your instructor.'); if (data === 'paused') E(403, 'Your access is paused. Contact your instructor.'); if (data === 'expired') E(403, 'Your access has expired. Contact your instructor.'); }
+  const authErr = e => { const m = (e && e.message) || String(e); if (/Invalid login credentials/i.test(m)) return 'Wrong email or password. First time here? Use "First time / forgot password".'; if (/not been given access/i.test(m)) return 'This email has not been given access. Contact your instructor.'; if (/Database error/i.test(m)) return 'Supabase login error (step 2): ' + m; if (/expired|invalid/i.test(m) && /otp|token/i.test(m)) return 'That code is wrong or has expired. Request a new one.'; if (/rate limit|security purposes/i.test(m)) return 'Please wait a minute before requesting another code.'; return m; };
+  async function checkAccess(email) { const { data, error } = await sb.rpc('check_access', { p_email: email }); if (error) E(500, 'Access check failed: ' + error.message); if (data === 'not_found') E(403, 'This email has not been given access (step 1, checked: ' + email + '). Contact your instructor.'); if (data === 'paused') E(403, 'Your access is paused. Contact your instructor.'); if (data === 'expired') E(403, 'Your access has expired. Contact your instructor.'); }
   return {
     mode: 'supabase',
     async call(method, path, body = {}) {
       const url = new URL(path, 'http://x'); const p = url.pathname; const email = String(body.email || '').trim().toLowerCase();
-      if (p === '/api/auth/login') { await checkAccess(email); const { error } = await sb.auth.signInWithPassword({ email, password: String(body.password || '') }); if (error) E(401, authErr(error)); loaded = false; await init(); return me; }
+      if (p === '/api/auth/login') { await checkAccess(email); const { error } = await sb.auth.signInWithPassword({ email, password: String(body.password || '') }); if (error) E(401, authErr(error) + (/Wrong email/.test(authErr(error)) ? '' : ' [' + error.message + ']')); loaded = false; await init(); return me; }
       if (p === '/api/auth/otp') { await checkAccess(email); const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true } }); if (error) E(400, authErr(error)); return { sent: true }; }
       if (p === '/api/auth/verify') { const { error } = await sb.auth.verifyOtp({ email, token: String(body.code || '').trim(), type: 'email' }); if (error) E(401, authErr(error)); loaded = false; await init(); return me; }
       if (p === '/api/auth/setpassword' || p === '/api/me/password') { if (String(body.password || '').length < 8) E(400, 'Password must be at least 8 characters'); const { error } = await sb.auth.updateUser({ password: String(body.password) }); if (error) E(400, authErr(error)); return { ok: true }; }
