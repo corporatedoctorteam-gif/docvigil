@@ -336,6 +336,7 @@ function copyText(t) { navigator.clipboard.writeText(t).then(() => toast('Copied
 /* ================= Login ================= */
 function renderLogin(msg) {
   const demo = API.mode === 'demo';
+  const codeLogin = demo || CFG.allowCodeLogin === true;
   $('#app').innerHTML = `<div class="login">
   <section class="art">
     <div class="row" style="justify-content:space-between;align-items:flex-start"><div style="background:#fff;border-radius:12px;padding:10px 14px">${cdLogo(34)}</div>${CFG.homeUrl ? `<a href="${esc(CFG.homeUrl)}" style="color:#b8c7dc;font-size:13px">← ${esc(CFG.orgName)} website</a>` : ''}</div>
@@ -353,7 +354,7 @@ function renderLogin(msg) {
     <h2 style="font-size:22px">Sign in to DocVigil</h2>
     <p class="muted small" style="margin:4px 0 16px">Only emails approved by ${esc(CFG.orgName)} can sign in.</p>
     ${demo ? `<div class="note i" style="margin-bottom:14px"><b>Demo mode.</b> Data stays in this browser. Try <span class="mono">instructor@demo.corporatedoctor</span> or <span class="mono">student@demo.corporatedoctor</span>, password <span class="mono">demo1234</span>. In "First time", the demo code is <span class="mono">123456</span>.</div>` : ''}
-    <div class="tabs" role="tablist"><button class="on" data-t="in">Sign in</button><button data-t="otp">First time / forgot password</button></div>
+    ${codeLogin ? `<div class="tabs" role="tablist"><button class="on" data-t="in">Sign in</button><button data-t="otp">First time / forgot password</button></div>` : ''}
     <div id="lbody"></div>
     <div id="lmsg" style="margin-top:10px">${msg ? `<div class="note bad">${esc(msg)}</div>` : ''}</div>
     <p class="muted small" style="margin-top:18px">DocVigil is an independent training simulator for education. It is not affiliated with, endorsed by or based on the code of any commercial safety database.</p>
@@ -365,7 +366,7 @@ function renderLogin(msg) {
   function signIn() {
     $('#lbody').innerHTML = `<form id="lf" novalidate><label class="f req"><span class="rq">Email</span><input id="le" type="email" autocomplete="email" required></label>
       <label class="f req" style="margin-top:10px"><span class="rq">Password</span><input id="lp" type="password" autocomplete="current-password" required></label>
-      <button class="btn pri" style="width:100%;margin-top:14px" id="lb">Sign in</button></form>`;
+      <button class="btn pri" style="width:100%;margin-top:14px" id="lb">Sign in</button></form>${codeLogin ? '' : '<p class="muted small" style="margin-top:12px">Your instructor gives you your email and password. Forgot it? Ask your instructor to reset it. You can change your password after signing in (click your name, top right).</p>'}`;
     $('#lf').onsubmit = async e => { e.preventDefault(); const b = $('#lb'); busy(b, true); say(''); try { ME = await api('POST', '/api/auth/login', { email: $('#le').value, password: $('#lp').value }); done(); } catch (er) { say(er.message); busy(b, false); } };
   }
   function otp() {
@@ -930,15 +931,15 @@ VIEWS.students = async main => {
   const [users, prog] = await Promise.all([api('GET', '/api/admin/users'), api('GET', '/api/admin/progress')]);
   const P = Object.fromEntries(prog.map(p => [p.id, p]));
   const sb = API.mode === 'supabase';
-  main.innerHTML = head('Students & access', 'Only emails listed here can sign in. Students choose "First time / forgot password", get a code by email and set their own password.') +
+  main.innerHTML = head('Students & access', sb && CFG.allowCodeLogin !== true ? 'Only emails listed here can sign in. Create each login in Supabase → Authentication → Users → Add user (email + password, Auto Confirm on), then send the student their details.' : 'Only emails listed here can sign in. Students choose "First time / forgot password", get a code by email and set their own password.') +
   `<form class="card" id="af"><h2 style="margin-bottom:10px">Give access</h2><div class="grid"><label class="f req" style="grid-column:1/-1"><span class="rq">Student email(s) — one or many, separated by commas or new lines</span><textarea id="aem" style="min-height:70px" placeholder="riya@gmail.com, arjun@gmail.com"></textarea></label>
   <label class="f">Name (single email only)<input id="anm"></label><label class="f">Batch<input id="abt" placeholder="e.g. PV Jan 2027"></label><label class="f">Access until<input type="date" id="aex"></label><label class="f">Role<select id="arl"><option value="student">Student</option><option value="admin">Instructor (full access)</option></select></label></div>
-  <div class="row" style="margin-top:12px"><span class="small muted">Then send them the DocVigil link and tell them to use <b>First time / forgot password</b>.</span><span class="sp"></span><button class="btn pri">Grant access</button></div></form>
+  <div class="row" style="margin-top:12px"><span class="small muted">${sb && CFG.allowCodeLogin !== true ? 'Next: create their login in Supabase (Authentication → Users → Add user) and send them the link, email and password.' : 'Then send them the DocVigil link and tell them to use <b>First time / forgot password</b>.'}</span><span class="sp"></span><button class="btn pri">Grant access</button></div></form>
   <div class="card scroll" style="margin-top:14px"><div class="row" style="margin-bottom:8px"><h2>${users.length} account(s)</h2><span class="sp"></span><input id="uf" placeholder="Filter by email or batch" style="max-width:260px"></div>
   <table class="stack" id="ut"><thead><tr><th>Email</th><th>Batch</th><th>Status</th><th>Access until</th><th>Last login</th><th>Screening accuracy</th><th>Cases</th><th>Avg QC score</th><th>Actions</th></tr></thead><tbody>
   ${users.map(u => { const p = P[u.id] || {}; const exp = u.expires && u.expires < today(); return `<tr data-s="${esc((u.email + ' ' + u.batch + ' ' + u.name).toLowerCase())}"><td><b>${esc(u.name || '')}</b> ${u.role === 'admin' ? '<span class="chip a">Instructor</span>' : ''}<div class="small">${esc(u.email)}</div></td><td>${esc(u.batch)}</td><td>${u.status === 'active' && !exp ? (u.activated ? '<span class="chip g">Active</span>' : '<span class="chip a">Invited</span>') : exp ? '<span class="chip r">Expired</span>' : '<span class="chip r">Paused</span>'}</td><td><input type="date" value="${esc(u.expires)}" data-exp="${u.id}" style="min-width:140px" aria-label="Access until"></td><td class="small">${u.lastLogin ? fmtDT(u.lastLogin) : '—'}</td><td>${p.screenAcc != null ? scoreBar(p.screenAcc) + ' ' + p.screenAcc + '% <span class="small muted">(' + p.screened + ')</span>' : '—'}</td><td>${p.cases != null ? p.cases + ' (' + p.closed + ' closed)' : '—'}</td><td>${p.avgScore != null ? scoreBar(p.avgScore) + ' ' + p.avgScore : '—'}</td>
   <td><div class="row" style="gap:6px">${u.id !== ME.id ? `<button class="btn sm" data-tog="${u.id}" data-st="${u.status}">${u.status === 'active' ? 'Pause' : 'Restore'}</button>${sb ? '' : `<button class="btn sm" data-rst="${u.id}">Reset password</button>`}<button class="btn sm dan" data-del="${u.id}">Remove</button>` : '<span class="small muted">You</span>'}</div></td></tr>`; }).join('')}</tbody></table>
-  ${sb ? '<p class="small muted">Forgotten passwords: students reset them themselves with "First time / forgot password" (a code is emailed via ZeptoMail).</p>' : ''}</div>`;
+  ${sb ? '<p class="small muted">Forgotten password: reset it in Supabase (see the setup guide), then tell the student the new one.</p>' : ''}</div>`;
   $('#af').onsubmit = async e => { e.preventDefault(); try { const r = await api('POST', '/api/admin/users', { emails: $('#aem').value, name: $('#anm').value, batch: $('#abt').value, expires: $('#aex').value, role: $('#arl').value }); const sk = r.added.filter(x => x.skipped).length; toast((r.added.length - sk) + ' added' + (sk ? ', ' + sk + ' already existed' : '')); router(); } catch (er) { toast(er.message, true); } };
   $('#uf').oninput = e => $$('#ut tbody tr').forEach(tr => tr.style.display = tr.dataset.s.includes(e.target.value.toLowerCase()) ? '' : 'none');
   $$('[data-tog]').forEach(b => b.onclick = async () => { await api('PATCH', '/api/admin/users/' + b.dataset.tog, { status: b.dataset.st === 'active' ? 'paused' : 'active' }); router(); });
