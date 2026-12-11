@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DocVigil — PV Case Processing</title>
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<meta name="claude:search" content="DocVigil by Corporate Doctor is a pharmacovigilance case-processing training system. Students screen literature from PubMed, create citations, run duplicate checks, book in ICSRs and complete case forms, then submit for instructor QC review and scoring. Looks like an enterprise safety database with a navy side rail, bundles, work items and tabbed case forms.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, clinical, exact — a working safety database, not a brochure.
+   BRAND: DocVigil shield navy #061a3a→#0a3a9e, Corporate Doctor blue #0b5ed7, coral accent #ff6a4d (from the two logos).
+   IDEA: the safety officer's case desk: bundles in, cases out, every change audited.
+   PICTURE: the working app itself — navy rail, white work surface, coloured status chips.
+   COLOUR+TYPE: shield navy rail, Corporate Doctor blue actions, coral accent, amber due dates, red serious; IBM Plex Sans.
+   LAYOUT: rail + top bar + content; tables become stacked rows under 600px. */
+:root{color-scheme:light dark;--bg:light-dark(#f0f4fa,#0a1222);--card:light-dark(#fff,#111c30);--ink:light-dark(#071a33,#e4ebf5);--mute:light-dark(#56657d,#93a3ba);--line:light-dark(#d8e0ec,#22324c);--rail:#061a3a;--rail2:#0d2d63;--teal:light-dark(#0b5ed7,#5b9bff);--tealbg:light-dark(#e8f0ff,#10264d);--coral:light-dark(#e8553a,#ff8a70);--coralbg:light-dark(#fff0ec,#3a1d16);--amber:light-dark(#a86400,#f0b453);--amberbg:light-dark(#fff3dc,#3a2c12);--red:light-dark(#c0392b,#ff7a6b);--redbg:light-dark(#fde8e5,#3d1b18);--blue:light-dark(#1f5fbf,#7fb0ff);--bluebg:light-dark(#e6efff,#16284a);--green:light-dark(#2f7d32,#7fd483);--greenbg:light-dark(#e6f4e6,#16331a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{margin:0;line-height:1.2}h1{font-size:24px}h2{font-size:18px}h3{font-size:15px}
+a{color:var(--blue)}.mono{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:13px}
+button,input,select,textarea{font:inherit;color:inherit}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 14px;min-height:40px;cursor:pointer;font-weight:500;white-space:nowrap}
+.btn:hover{border-color:var(--teal)}.btn.pri{background:var(--teal);border-color:var(--teal);color:#fff}.btn.pri:hover{filter:brightness(1.08)}
+.btn.dan{color:var(--red);border-color:var(--red)}.btn.sm{min-height:32px;padding:4px 10px;font-size:13px}.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+input,select,textarea{width:100%;border:1px solid var(--line);background:var(--card);border-radius:7px;padding:8px 10px;min-height:40px;font-size:15px}
+textarea{min-height:90px;resize:vertical}input[type=checkbox],input[type=radio]{width:18px;height:18px;min-height:0;accent-color:var(--teal);vertical-align:middle}
+label.f{display:block;font-size:12.5px;color:var(--mute);font-weight:500}label.f>input,label.f>select,label.f>textarea{margin-top:3px;color:var(--ink)}
+.rq::after{content:" *";color:var(--red)}
+label.row{flex-wrap:nowrap;align-items:flex-start}label.row input{margin-top:2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr))}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.sp{flex:1}
+.chip{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:600;background:var(--bluebg);color:var(--blue);white-space:nowrap}
+.chip.t{background:var(--tealbg);color:var(--teal)}.chip.c{background:var(--coralbg);color:var(--coral)}.chip.a{background:var(--amberbg);color:var(--amber)}.chip.r{background:var(--redbg);color:var(--red)}.chip.g{background:var(--greenbg);color:var(--green)}.chip.m{background:var(--bg);color:var(--mute)}
+table{border-collapse:collapse;width:100%}th{text-align:left;font-size:12.5px;color:var(--mute);font-weight:600;padding:8px 10px;border-bottom:2px solid var(--line);white-space:nowrap}td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--bg)}
+.scroll{overflow-x:auto}.muted{color:var(--mute)}.small{font-size:13px}
+.empty{padding:36px;text-align:center;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute);font-size:12px}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+.login{min-height:100vh;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+.login .art{background:linear-gradient(160deg,#061a3a 0%,#0a2f6e 60%,#0b4fc4 100%);color:#dfe8f5;padding:clamp(28px,5vw,64px);display:flex;flex-direction:column;justify-content:space-between;gap:24px;position:relative;overflow:hidden}
+.login .art h1{font-size:clamp(30px,4vw,46px);color:#fff;line-height:1.05;text-wrap:balance;max-width:14ch}
+.login .art p{max-width:46ch;color:#b8c7dc}
+.login .form{display:flex;align-items:center;justify-content:center;padding:28px}
+.login .box{width:min(400px,100%)}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin-bottom:16px;overflow-x:auto}
+.tabs button{flex:none;border:0;background:none;padding:10px 14px;font-weight:600;color:var(--mute);border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap;min-height:44px}
+.tabs button.on{color:var(--teal);border-bottom-color:var(--teal)}
+.flow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.flow div{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:12px 10px;font-size:13px;color:#cfe0f3}
+.flow b{display:block;color:#ff8a70;font-size:14px;margin-bottom:2px}
+@media(max-width:820px){.login{grid-template-columns:1fr}.flow{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.note{border-radius:9px;padding:10px 12px;font-size:13.5px;background:var(--amberbg);color:var(--amber)}
+.note.i{background:var(--bluebg);color:var(--blue)}.note.ok{background:var(--greenbg);color:var(--green)}.note.bad{background:var(--redbg);color:var(--red)}
+</style>
+<div id="app"><div class="empty">Loading DocVigil…</div></div>
+
+<style>
+.shell{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
+.rail{background:linear-gradient(180deg,#061a3a,#0a2a5e);color:#c9d6e8;padding:16px 10px;position:sticky;top:0;height:100vh;overflow-y:auto;display:flex;flex-direction:column;gap:2px}
+.rail a{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:9px;color:#c9d6e8;text-decoration:none;font-weight:500;min-height:42px}
+.rail a:hover{background:var(--rail2);color:#fff}.rail a.on{background:#fff;color:var(--rail)}
+.rail a svg{width:18px;height:18px;flex:none}
+.rail .sec{font-size:11.5px;color:#7f97b8;padding:14px 12px 4px;font-weight:600}
+.rail .badge{margin-left:auto;background:#ff6a4d;color:#fff;border-radius:99px;font-size:11px;padding:0 7px;font-weight:700}
+.top{display:flex;align-items:center;gap:12px;padding:10px 22px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.main{padding:22px;max-width:1320px;width:100%}
+.hamb{display:none}
+.mode{font-size:12px;padding:3px 10px;border-radius:99px;background:var(--amberbg);color:var(--amber);font-weight:600}
+@media(max-width:900px){.shell{grid-template-columns:1fr}.rail{position:fixed;inset:0 auto 0 0;width:250px;z-index:20;transform:translateX(-100%);transition:transform .2s}.rail.open{transform:none}.hamb{display:inline-flex}.main{padding:14px}}
+.kpis{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;cursor:pointer}
+.kpi b{display:block;font-size:30px;line-height:1.1}.kpi span{font-size:13px;color:var(--mute)}
+.bundles{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr))}
+.bcard{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px;cursor:pointer;border-top:4px solid var(--line)}
+.bcard.done{border-top-color:var(--teal)}.bcard.part{border-top-color:#ff6a4d}
+.bar{height:6px;border-radius:9px;background:var(--bg);overflow:hidden}.bar i{display:block;height:100%;background:var(--teal)}
+.pagehead{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.pagehead p{margin:4px 0 0;color:var(--mute)}
+</style>
+
+<style>
+.split{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
+.split.qc{grid-template-columns:minmax(0,1fr) 460px}
+@media(max-width:1050px){.split,.split.qc{grid-template-columns:1fr}}
+.dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:8px}
+.dl div{border:1px solid var(--line);border-radius:8px;padding:8px 10px}.dl b{display:block;font-size:12px;color:var(--mute);font-weight:600}
+.abstract{line-height:1.75;font-size:15.5px}
+mark{border-radius:3px;padding:0 2px}mark.d{background:#d7f0c2;color:#1d4d06}mark.e{background:#ffd9d3;color:#7a1a0c}mark.p{background:#d6e6ff;color:#123e7a}
+.nohl mark{background:none;color:inherit;padding:0}
+.choice{display:flex;align-items:flex-start;gap:10px;border:1px solid var(--line);border-radius:9px;padding:10px;cursor:pointer;margin-bottom:6px}
+.choice:has(input:checked){border-color:var(--teal);background:var(--tealbg)}
+.authors{display:flex;gap:6px;flex-wrap:wrap}
+.modal-bg{position:fixed;inset:0;background:rgba(8,18,35,.55);display:flex;align-items:flex-start;justify-content:center;padding:6vh 14px;z-index:50;overflow-y:auto}
+.modal{background:var(--card);border-radius:14px;width:min(760px,100%);box-shadow:0 20px 60px rgba(0,0,0,.35);overflow:hidden}
+.modal .mh{background:linear-gradient(90deg,#061a3a,#0b3f9e);color:#fff;padding:14px 18px;display:flex;align-items:center;gap:10px}.modal .mh h2{color:#fff;flex:1}
+.modal .mb{padding:18px;max-height:70vh;overflow-y:auto}.modal .mf{padding:12px 18px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.x{background:none;border:0;color:#fff;font-size:22px;cursor:pointer;width:40px;height:40px}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:60;display:flex;flex-direction:column;gap:8px;align-items:center}
+#toast div{background:#102a4c;color:#fff;padding:10px 16px;border-radius:9px;box-shadow:0 8px 24px rgba(0,0,0,.25);max-width:90vw}
+#toast div.err{background:#9b2c20}
+.casebar{background:linear-gradient(90deg,#061a3a,#0b3f9e);color:#dfe8f5;border-radius:12px;padding:12px 16px;display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.casebar b{color:#fff}.casebar .btn{color:var(--ink)}.casebar .btn.pri{color:#fff}.casebar .chip{background:rgba(255,255,255,.14);color:#fff}.casebar .chip.r{background:#c0392b}.casebar .chip.a{background:#a86400}.casebar .chip.g{background:#2f7d32}
+.sect{border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
+.sect>h3{margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.rep{border-left:4px solid var(--teal);background:var(--bg);border-radius:8px;padding:12px;margin-bottom:10px}
+.sugg{border:1px solid var(--line);border-radius:8px;margin-top:4px;max-height:220px;overflow-y:auto;background:var(--card)}
+.sugg button{display:block;width:100%;text-align:left;border:0;background:none;padding:8px 10px;cursor:pointer;border-bottom:1px solid var(--line)}
+.sugg button:hover{background:var(--tealbg)}
+.score{height:8px;width:90px;background:var(--bg);border-radius:9px;overflow:hidden;display:inline-block;vertical-align:middle}.score i{display:block;height:100%}
+.checks li{margin:4px 0}.ok{color:var(--green)}.no{color:var(--red)}
+.cioms{font-size:12.5px;border:2px solid var(--ink);}.cioms td{border:1px solid var(--ink);padding:6px;vertical-align:top}.cioms b{font-size:11px;display:block;color:var(--mute)}
+pre{background:var(--bg);border-radius:8px;padding:12px;font-size:12.5px;overflow-x:auto;max-height:50vh}
+</style>
+<div id="toast" aria-live="polite"></div>
+
+<script src="config.js"></script>
+<script src="vendor/supabase-2.119.2.js"></script>
+<script src="core.js"></script>
+<script>
+{
+/* ================= Helpers ================= */
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmtD = s => { if (!s) return ''; const d = new Date(s.length <= 10 ? s + 'T00:00:00' : s); return isNaN(d) ? esc(s) : d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }); };
+const fmtDT = s => { if (!s) return ''; const d = new Date(s); return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) + ' ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); };
+const C = window.PVCore;
+const today = C.today;
+function toast(msg, err) { const box = $('#toast'); while (box.children.length > 1) box.firstChild.remove(); const d = document.createElement('div'); d.textContent = msg; if (err) d.className = 'err'; $('#toast').appendChild(d); setTimeout(() => d.remove(), err ? 6000 : 3200); }
+function getP(o, p) { return p.split('.').reduce((a, k) => a == null ? a : a[k], o); }
+function setP(o, p, v) { const ks = p.split('.'); let a = o; ks.slice(0, -1).forEach((k, i) => { if (a[k] == null) a[k] = /^\d+$/.test(ks[i + 1]) ? [] : {}; a = a[k]; }); a[ks[ks.length - 1]] = v; }
+const ICON = {
+  dash: '<path d="M3 13h8V3H3zm0 8h8v-6H3zm10 0h8V11h-8zm0-18v6h8V3z"/>', search: '<path d="M10 2a8 8 0 0 1 6.3 12.9l5.4 5.4-1.4 1.4-5.4-5.4A8 8 0 1 1 10 2zm0 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12z"/>',
+  inbox: '<path d="M3 3h18v18H3zm2 2v9h4a3 3 0 0 0 6 0h4V5z"/>', folder: '<path d="M2 5h8l2 2h10v13H2z"/>', book: '<path d="M4 3h7a3 3 0 0 1 3 3v15a3 3 0 0 0-3-3H4zm16 0h-4a3 3 0 0 0-3 3v15a3 3 0 0 1 3-3h4z"/>',
+  plus: '<path d="M11 4h2v7h7v2h-7v7h-2v-7H4v-2h7z"/>', list: '<path d="M4 5h2v2H4zm4 0h12v2H8zM4 11h2v2H4zm4 0h12v2H8zm-4 6h2v2H4zm4 0h12v2H8z"/>', db: '<path d="M12 2c5 0 9 1.6 9 3.5v13c0 1.9-4 3.5-9 3.5s-9-1.6-9-3.5v-13C3 3.6 7 2 12 2zm7 6.3C17.3 9.3 14.8 10 12 10s-5.3-.7-7-1.7V12c0 .6 2.6 2 7 2s7-1.4 7-2zm0 6c-1.7 1-4.2 1.7-7 1.7s-5.3-.7-7-1.7v4.2c0 .6 2.6 2 7 2s7-1.4 7-2z"/>',
+  check: '<path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/>', users: '<path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-7 9c0-3.3 3.1-6 7-6s7 2.7 7 6zm15-9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm1 2c2.4.4 4 2.4 4 5h-4c0-1.9-.7-3.6-1.9-4.9z"/>', help: '<path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 16h-2v-2h2zm2.1-7.7-.9.9c-.7.7-1.2 1.3-1.2 2.8h-2v-.5c0-1.1.5-2.1 1.2-2.8l1.2-1.3A2 2 0 1 0 10 8H8a4 4 0 1 1 7.1 2.3z"/>'
+};
+const ic = k => '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">' + ICON[k] + '</svg>';
+/* ================= Brand ================= */
+const CFG = Object.assign({ supabaseUrl: '', supabaseAnonKey: '', orgName: 'Corporate Doctor', logoUrl: 'assets/corporate-doctor-logo.png', dvLogoUrl: 'assets/docvigil-logo.png', homeUrl: '', supportEmail: '' }, window.DOCVIGIL_CONFIG || {});
+const LOGO_DV = '<svg viewBox="0 0 40 40" width="30" height="30" aria-hidden="true"><path d="M20 2 35 8v11c0 9.5-6.4 16.4-15 19C11.4 35.4 5 28.5 5 19V8z" fill="#0a3a9e"/><path d="M9 21h6l2.5-6 4 11 3-7H31" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+function cdLogo(h, dark) {
+  const fallback = `<span class="cdword" style="font-weight:700;font-size:${Math.round(h * 0.46)}px;${dark ? 'color:#fff' : 'color:var(--ink)'}">${esc(CFG.orgName)}</span>`;
+  if (!CFG.logoUrl) return fallback;
+  return `<span class="cdlogo" style="display:inline-flex;align-items:center;${dark ? 'background:#fff;border-radius:8px;padding:4px 8px' : ''}"><img src="${esc(CFG.logoUrl)}" alt="${esc(CFG.orgName)}" style="height:${h}px;width:auto;display:block" onerror="this.parentNode.outerHTML=this.parentNode.dataset.fb"></span>`.replace('class="cdlogo"', `class="cdlogo" data-fb="${esc(fallback)}"`);
+}
+function dvLogo(h) { const fb = `<span class="row" style="gap:8px;flex-wrap:nowrap">${LOGO_DV}<b style="font-size:${Math.round(h * 0.5)}px;color:#071a33">Doc<span style="color:#0057d9">Vigil</span></b></span>`; if (!CFG.dvLogoUrl) return fb; return `<img src="${esc(CFG.dvLogoUrl)}" alt="DocVigil by ${esc(CFG.orgName)}" style="height:${h}px;width:auto;max-width:100%;display:block" data-fb="${esc(fb)}" onerror="this.outerHTML=this.dataset.fb">`; }
+const brand = () => `<div style="background:#fff;border-radius:12px;padding:10px 12px">${dvLogo(50)}</div>`;
+
+function statusChip(s) { const m = { 'Unassessed': 'm', 'ICSR': 'r', 'Potential ICSR': 'a', 'Non-ICSR': 't', 'Not relevant': 'm', 'Duplicate article': 'm', 'Data Entry': 'b', 'Returned': 'a', 'QC Review': 'a', 'Closed': 'g', 'Deleted': 'm' }; return `<span class="chip ${m[s] || ''}">${esc(s)}</span>`; }
+
+/* ================= Data adapters ================= */
+function makeMemStore(onPut, onDel, nextFn) {
+  const docs = {}; const col = c => (docs[c] = docs[c] || {});
+  return { docs, all: c => Object.values(col(c)), get: (c, id) => col(c)[String(id)] || null, put: (c, d) => { col(c)[String(d.id)] = d; onPut && onPut(c, d); }, del: (c, id) => { delete col(c)[String(id)]; onDel && onDel(c, id); }, nextId: nextFn };
+}
+function demoAPI() {
+  const KEY = 'docvigil_demo_v2';
+  let S; try { S = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { S = null; }
+  if (!S) S = { docs: {}, counters: {}, session: null };
+  const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+  const col = c => (S.docs[c] = S.docs[c] || {});
+  const store = { all: c => Object.values(col(c)), get: (c, id) => col(c)[String(id)] || null, put: (c, d) => { col(c)[String(d.id)] = d; }, del: (c, id) => { delete col(c)[String(id)]; }, nextId: n => (S.counters[n] = (S.counters[n] || 0) + 1) };
+  C.seed(store, window.DOCVIGIL_LIBRARY);
+  if (!store.all('users').length) {
+    [['instructor@demo.corporatedoctor', 'Demo Instructor', 'admin'], ['student@demo.corporatedoctor', 'Demo Student', 'student'], ['priya@demo.corporatedoctor', 'Priya (demo)', 'student']].forEach(([email, name, role]) => {
+      const id = store.nextId('users'); store.put('users', { id, email, name, role, status: 'active', batch: role === 'student' ? 'Demo batch' : '', expires: '', created: new Date().toISOString(), lastLogin: '', passwordHash: 'demo1234' });
+    });
+  }
+  try { persist(); } catch (e) {}
+  const E = (s, m) => { const e = new Error(m); e.status = s; throw e; };
+  const findU = em => store.all('users').find(x => x.email === String(em || '').trim().toLowerCase());
+  return {
+    mode: 'demo',
+    async call(method, path, body = {}) {
+      await new Promise(r => setTimeout(r, 40));
+      const url = new URL(path, 'http://x'); const p = url.pathname;
+      const me = S.session ? store.get('users', S.session) : null;
+      if (p === '/api/auth/login') {
+        const u = findU(body.email);
+        if (!u) E(403, 'This email has not been given access. Contact your instructor.');
+        if (u.status !== 'active' || (u.expires && u.expires < today())) E(403, 'Your access is not active. Contact your instructor.');
+        if (!u.passwordHash) E(409, 'Set your password first: choose "First time / forgot password".');
+        if (u.passwordHash !== body.password) E(401, 'Wrong password');
+        S.session = u.id; u.lastLogin = new Date().toISOString(); store.put('users', u); persist(); return C.publicUser(u);
+      }
+      if (p === '/api/auth/otp') { const u = findU(body.email); if (!u) E(403, 'This email has not been given access. Contact your instructor.'); if (u.status !== 'active') E(403, 'Your access is paused.'); S.pendingOtp = { email: u.email, code: '123456' }; persist(); return { sent: true, demoCode: '123456' }; }
+      if (p === '/api/auth/verify') { if (!S.pendingOtp || S.pendingOtp.email !== String(body.email).trim().toLowerCase() || body.code !== S.pendingOtp.code) E(401, 'That code is not valid'); const u = findU(body.email); S.session = u.id; delete S.pendingOtp; persist(); return C.publicUser(u); }
+      if (p === '/api/auth/setpassword' || p === '/api/me/password') { if (!me) E(401, 'Please sign in'); if (String(body.password || '').length < 8) E(400, 'Password must be at least 8 characters'); me.passwordHash = body.password; store.put('users', me); persist(); return { ok: true }; }
+      if (p === '/api/auth/logout') { S.session = null; persist(); return { ok: true }; }
+      if (!me) E(401, 'Please sign in');
+      if (p === '/api/me') return C.publicUser(me);
+      if (p === '/api/demo/reset') { try { localStorage.removeItem(KEY); } catch (e) {} location.reload(); return {}; }
+      try { const out = C.route(store, { method, path: p, body, query: Object.fromEntries(url.searchParams), user: me }); persist(); return JSON.parse(JSON.stringify(out)); }
+      catch (e) { if (e.status) throw e; console.error(e); E(500, 'Error: ' + e.message); }
+    }
+  };
+}
+
+function supabaseAPI() {
+  const sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true } });
+  const E = (s, m) => { const e = new Error(m); e.status = s; throw e; };
+  let me = null, store = null, owners = new Map(), dirty = new Map(), base = 0, maxN = 0, loaded = false;
+  const OWNED_SHARED = new Set(['articles', 'cases', 'meta']);
+  function newStore() {
+    owners = new Map(); dirty = new Map();
+    store = makeMemStore((c, d) => { if (c !== 'users' && c !== 'answers') dirty.set(c + '|' + d.id, { op: 'put', c, d }); }, (c, id) => { if (c !== 'users' && c !== 'answers') dirty.set(c + '|' + id, { op: 'del', c, id: String(id) }); }, () => base + (++maxN));
+  }
+  async function fetchAll(q) { const out = []; for (let from = 0; ; from += 1000) { const { data, error } = await q().range(from, from + 999); if (error) throw error; out.push(...data); if (data.length < 1000) break; } return out; }
+  async function whoami() {
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) return null;
+    const { data, error } = await sb.from('pv_allowlist').select('*').eq('email', session.user.email.toLowerCase()).maybeSingle();
+    if (error) throw error;
+    if (!data || data.status !== 'active' || (data.expires && data.expires < today())) { await sb.auth.signOut(); E(403, 'Your access is not active. Contact your instructor.'); }
+    return data;
+  }
+  const toUser = r => ({ id: r.uno, email: r.email, name: r.name, role: r.role, status: r.status, batch: r.batch, expires: r.expires || '', created: r.created_at, lastLogin: r.last_login || '', activated: r.activated });
+  async function init(force) {
+    if (loaded && !force) return;
+    const row = await whoami(); if (!row) E(401, 'Please sign in');
+    newStore(); me = toUser(row); base = me.id * 1e6; maxN = 0;
+    sb.rpc('touch_login').then(() => {}, () => {});
+    const rows = await fetchAll(() => sb.from('pv_docs').select('col,id,owner_uno,data').neq('col', 'audit').order('col').order('id'));
+    rows.forEach(r => { const c = store.docs[r.col] = store.docs[r.col] || {}; c[r.id] = r.data; owners.set(r.col + '|' + r.id, r.owner_uno); const n = Number(r.id); if (n > base && n < base + 1e6) maxN = Math.max(maxN, n - base); });
+    if (me.role === 'admin') {
+      const us = await fetchAll(() => sb.from('pv_allowlist').select('*').order('uno'));
+      store.docs.users = Object.fromEntries(us.map(u => [String(u.uno), toUser(u)]));
+      const ans = await fetchAll(() => sb.from('pv_answers').select('source_key,data').order('source_key'));
+      store.docs.answers = Object.fromEntries(ans.map(a => [a.source_key, Object.assign({ id: a.source_key }, a.data)]));
+    } else store.docs.users = { [String(me.id)]: me };
+    loaded = true;
+  }
+  async function flush() {
+    const ops = Array.from(dirty.values()); dirty.clear(); if (!ops.length) return;
+    const ups = [], dels = [];
+    ops.forEach(o => {
+      if (o.op === 'del') { dels.push(o); owners.delete(o.c + '|' + o.id); return; }
+      const key = o.c + '|' + o.d.id;
+      let own = o.d.owner !== undefined ? o.d.owner : owners.get(key);
+      if (own === 0 || own === undefined) own = null;
+      if (own === null && !OWNED_SHARED.has(o.c)) own = me.id;
+      if (own === null && me.role !== 'admin') own = me.id;
+      owners.set(key, own);
+      ups.push({ col: o.c, id: String(o.d.id), owner_uno: own, data: o.d, updated_at: new Date().toISOString() });
+    });
+    for (let i = 0; i < ups.length; i += 400) { const { error } = await sb.from('pv_docs').upsert(ups.slice(i, i + 400)); if (error) { loaded = false; E(500, 'Not saved: ' + error.message + '. Reloading your data.'); } }
+    for (const d of dels) { const { error } = await sb.from('pv_docs').delete().eq('col', d.c).eq('id', d.id); if (error) { loaded = false; E(500, 'Not deleted: ' + error.message); } }
+  }
+  const authErr = e => { const m = (e && e.message) || String(e); if (/Invalid login credentials/i.test(m)) return 'Wrong email or password. First time here? Use "First time / forgot password".'; if (/not been given access|Database error/i.test(m)) return 'This email has not been given access. Contact your instructor.'; if (/expired|invalid/i.test(m) && /otp|token/i.test(m)) return 'That code is wrong or has expired. Request a new one.'; if (/rate limit|security purposes/i.test(m)) return 'Please wait a minute before requesting another code.'; return m; };
+  async function checkAccess(email) { const { data, error } = await sb.rpc('check_access', { p_email: email }); if (error) E(500, error.message); if (data === 'not_found') E(403, 'This email has not been given access. Contact your instructor.'); if (data === 'paused') E(403, 'Your access is paused. Contact your instructor.'); if (data === 'expired') E(403, 'Your access has expired. Contact your instructor.'); }
+  return {
+    mode: 'supabase',
+    async call(method, path, body = {}) {
+      const url = new URL(path, 'http://x'); const p = url.pathname; const email = String(body.email || '').trim().toLowerCase();
+      if (p === '/api/auth/login') { await checkAccess(email); const { error } = await sb.auth.signInWithPassword({ email, password: String(body.password || '') }); if (error) E(401, authErr(error)); loaded = false; await init(); return me; }
+      if (p === '/api/auth/otp') { await checkAccess(email); const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true } }); if (error) E(400, authErr(error)); return { sent: true }; }
+      if (p === '/api/auth/verify') { const { error } = await sb.auth.verifyOtp({ email, token: String(body.code || '').trim(), type: 'email' }); if (error) E(401, authErr(error)); loaded = false; await init(); return me; }
+      if (p === '/api/auth/setpassword' || p === '/api/me/password') { if (String(body.password || '').length < 8) E(400, 'Password must be at least 8 characters'); const { error } = await sb.auth.updateUser({ password: String(body.password) }); if (error) E(400, authErr(error)); return { ok: true }; }
+      if (p === '/api/auth/logout') { await sb.auth.signOut(); loaded = false; me = null; return { ok: true }; }
+      await init();
+      if (p === '/api/me') return me;
+      const isA = me.role === 'admin';
+      /* instructor: allowlist */
+      if (p === '/api/admin/users' && method === 'GET') { if (!isA) E(403, 'Instructor access only'); return C.route(store, { method, path: p, body, query: {}, user: me }); }
+      if (p === '/api/admin/users' && method === 'POST') {
+        if (!isA) E(403, 'Instructor access only');
+        const emails = String(body.emails || '').split(/[\s,;]+/).map(e => e.trim().toLowerCase()).filter(Boolean);
+        if (!emails.length) E(400, 'Enter at least one email');
+        const bad = emails.find(e => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)); if (bad) E(400, 'Invalid email: ' + bad);
+        const existing = new Set(store.all('users').map(u => u.email));
+        const rows = emails.filter(e => !existing.has(e)).map(e => ({ email: e, name: emails.length === 1 ? (body.name || '') : '', role: body.role === 'admin' ? 'admin' : 'student', batch: body.batch || '', expires: body.expires || null }));
+        if (rows.length) { const { error } = await sb.from('pv_allowlist').insert(rows); if (error) E(400, error.message); }
+        loaded = false; await init(); return { added: emails.map(e => existing.has(e) ? { email: e, skipped: 'already exists' } : { email: e }) };
+      }
+      let m = /^\/api\/admin\/users\/(\d+)$/.exec(p);
+      if (m && isA) {
+        const uno = Number(m[1]);
+        if (method === 'DELETE') { if (uno === me.id) E(400, 'You cannot remove yourself'); const { error } = await sb.from('pv_allowlist').delete().eq('uno', uno); if (error) E(400, error.message); }
+        else { const patch = {}; ['name', 'batch', 'status', 'role'].forEach(k => { if (body[k] !== undefined) patch[k] = body[k]; }); if (body.expires !== undefined) patch.expires = body.expires || null; if (Object.keys(patch).length) { const { error } = await sb.from('pv_allowlist').update(patch).eq('uno', uno); if (error) E(400, error.message); } }
+        loaded = false; await init(); return { ok: true };
+      }
+      /* audit trail lives in the database (not preloaded) */
+      if (p === '/api/audit') {
+        const { data, error } = await sb.from('pv_docs').select('data').eq('col', 'audit').eq('data->>entity', url.searchParams.get('entity')).eq('data->>entityId', url.searchParams.get('id')).limit(500);
+        if (error) E(500, error.message);
+        const map = new Map(); data.forEach(r => map.set(r.data.id, r.data)); store.all('audit').filter(x => x.entity === url.searchParams.get('entity') && x.entityId === url.searchParams.get('id')).forEach(x => map.set(x.id, x));
+        return Array.from(map.values()).sort((a, b) => String(b.at).localeCompare(String(a.at)));
+      }
+      let out;
+      try { out = C.route(store, { method, path: p, body, query: Object.fromEntries(url.searchParams), user: me }); }
+      catch (e) { dirty.clear(); loaded = false; throw e; }
+      await flush();
+      out = JSON.parse(JSON.stringify(out));
+      /* screening feedback and model-answer notes come from the server for students */
+      if (!isA && method === 'GET' && /^\/api\/items\/[^/]+$/.test(p) && out.status !== 'Unassessed' && out.article && out.article.sourceKey) {
+        const { data } = await sb.rpc('get_feedback', { p_source_key: out.article.sourceKey });
+        if (data) out.revealed = { expected: data.classification, ok: out.status === data.classification || (data.classification === 'Not relevant' && out.status === 'Non-ICSR'), cases: data.cases, aggregated: data.aggregated, note: data.note };
+      }
+      if (!isA && method === 'GET' && /^\/api\/cases\/[^/]+$/.test(p) && out.status === 'Closed' && out.sourceKey) {
+        const { data } = await sb.rpc('get_feedback', { p_source_key: out.sourceKey }); if (data && data.note) out.answerNote = data.note;
+      }
+      return out;
+    }
+  };
+}
+let API, ME;
+const api = (m, p, b) => API.call(m, p, b);
+
+/* ================= Modal ================= */
+function modal(title, body, buttons = [], opts = {}) {
+  const bg = document.createElement('div'); bg.className = 'modal-bg';
+  bg.innerHTML = `<div class="modal" role="dialog" aria-modal="true" style="${opts.wide ? 'width:min(1000px,100%)' : ''}"><div class="mh"><h2>${esc(title)}</h2><button class="x" aria-label="Close">×</button></div><div class="mb">${body}</div>${buttons.length ? '<div class="mf"></div>' : ''}</div>`;
+  const close = () => { bg.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = e => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', onKey);
+  $('.x', bg).onclick = close; bg.addEventListener('mousedown', e => { if (e.target === bg) close(); });
+  buttons.forEach(b => { const btn = document.createElement('button'); btn.className = 'btn ' + (b.cls || ''); btn.textContent = b.label; btn.onclick = () => b.onClick ? b.onClick(close, bg) : close(); $('.mf', bg).appendChild(btn); });
+  document.body.appendChild(bg); const f = $('input,textarea,select,button.pri', bg); if (f) f.focus();
+  return { close, el: bg };
+}
+function confirmBox(title, text, okLabel = 'Yes') { return new Promise(res => { modal(title, `<p style="font-size:16px;text-align:center;margin:10px 0">${esc(text)}</p>`, [{ label: 'No', onClick: c => { c(); res(false); } }, { label: okLabel, cls: 'pri', onClick: c => { c(); res(true); } }]); }); }
+function copyText(t) { navigator.clipboard.writeText(t).then(() => toast('Copied'), () => toast('Copy blocked — select the text and copy manually', true)); }
+
+/* ================= Login ================= */
+function renderLogin(msg) {
+  const demo = API.mode === 'demo';
+  $('#app').innerHTML = `<div class="login">
+  <section class="art">
+    <div class="row" style="justify-content:space-between;align-items:flex-start"><div style="background:#fff;border-radius:12px;padding:10px 14px">${cdLogo(34)}</div>${CFG.homeUrl ? `<a href="${esc(CFG.homeUrl)}" style="color:#b8c7dc;font-size:13px">← ${esc(CFG.orgName)} website</a>` : ''}</div>
+    <div>
+      <div style="color:#ff8a70;font-weight:600;font-size:14px;margin-bottom:10px">DocVigil · pharmacovigilance case-processing lab</div>
+      <h1>Process literature cases the way safety teams do.</h1>
+      <p style="margin-top:14px">Screen 100 practice articles, create citations, catch duplicates, book in ICSRs and complete full case forms. Every case is checked against an expert answer key before your instructor's QC review.</p>
+    </div>
+    <div class="flow">
+      <div><b>1 · Claim</b>Assigned sets</div><div><b>2 · Screen</b>ICSR or not</div><div><b>3 · Citation</b>Authors, descriptors</div><div><b>4 · Book-in</b>Duplicate check</div><div><b>5 · Case &amp; QC</b>Code, assess, submit</div>
+    </div>
+  </section>
+  <section class="form"><div class="box">
+    <div style="margin-bottom:18px">${dvLogo(64)}</div>
+    <h2 style="font-size:22px">Sign in to DocVigil</h2>
+    <p class="muted small" style="margin:4px 0 16px">Only emails approved by ${esc(CFG.orgName)} can sign in.</p>
+    ${demo ? `<div class="note i" style="margin-bottom:14px"><b>Demo mode.</b> Data stays in this browser. Try <span class="mono">instructor@demo.corporatedoctor</span> or <span class="mono">student@demo.corporatedoctor</span>, password <span class="mono">demo1234</span>. In "First time", the demo code is <span class="mono">123456</span>.</div>` : ''}
+    <div class="tabs" role="tablist"><button class="on" data-t="in">Sign in</button><button data-t="otp">First time / forgot password</button></div>
+    <div id="lbody"></div>
+    <div id="lmsg" style="margin-top:10px">${msg ? `<div class="note bad">${esc(msg)}</div>` : ''}</div>
+    <p class="muted small" style="margin-top:18px">DocVigil is an independent training simulator for education. It is not affiliated with, endorsed by or based on the code of any commercial safety database.</p>
+    ${CFG.supportEmail ? `<p class="muted small" style="margin-top:14px">Need access? Write to <b>${esc(CFG.supportEmail)}</b></p>` : ''}
+  </div></section></div>`;
+  const say = (t, cls = 'bad') => { $('#lmsg').innerHTML = t ? `<div class="note ${cls}">${esc(t)}</div>` : ''; };
+  const done = () => { location.hash = '#dashboard'; boot(); };
+  const busy = (b, on) => { b.disabled = on; };
+  function signIn() {
+    $('#lbody').innerHTML = `<form id="lf" novalidate><label class="f req"><span class="rq">Email</span><input id="le" type="email" autocomplete="email" required></label>
+      <label class="f req" style="margin-top:10px"><span class="rq">Password</span><input id="lp" type="password" autocomplete="current-password" required></label>
+      <button class="btn pri" style="width:100%;margin-top:14px" id="lb">Sign in</button></form>`;
+    $('#lf').onsubmit = async e => { e.preventDefault(); const b = $('#lb'); busy(b, true); say(''); try { ME = await api('POST', '/api/auth/login', { email: $('#le').value, password: $('#lp').value }); done(); } catch (er) { say(er.message); busy(b, false); } };
+  }
+  function otp() {
+    $('#lbody').innerHTML = `<p class="small muted" style="margin-top:0">We will email you a 6-digit code. Enter it here, then create your password.</p>
+      <form id="of" novalidate><label class="f req"><span class="rq">Email your instructor approved</span><input id="oe" type="email" autocomplete="email" required></label>
+      <button class="btn pri" style="width:100%;margin-top:12px" id="ob">Email me a code</button></form>`;
+    $('#of').onsubmit = async e => {
+      e.preventDefault(); const b = $('#ob'); busy(b, true); say(''); const email = $('#oe').value.trim();
+      try { const r = await api('POST', '/api/auth/otp', { email }); say('Code sent to ' + email + '. It can take a minute — check spam too.' + (r.demoCode ? ' (Demo code: ' + r.demoCode + ')' : ''), 'ok'); code(email); }
+      catch (er) { say(er.message); busy(b, false); }
+    };
+  }
+  function code(email) {
+    $('#lbody').innerHTML = `<form id="cf" novalidate><label class="f req"><span class="rq">6-digit code from the email</span><input id="cc" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required style="letter-spacing:6px;font-size:20px;text-align:center"></label>
+      <button class="btn pri" style="width:100%;margin-top:12px" id="cb">Verify</button><button type="button" class="btn" style="width:100%;margin-top:8px" id="cr">Send a new code</button></form>`;
+    $('#cc').focus();
+    $('#cr').onclick = () => otp();
+    $('#cf').onsubmit = async e => { e.preventDefault(); const b = $('#cb'); busy(b, true); try { ME = await api('POST', '/api/auth/verify', { email, code: $('#cc').value }); say(''); setPw(); } catch (er) { say(er.message); busy(b, false); } };
+  }
+  function setPw() {
+    $('#lbody').innerHTML = `<form id="pf" novalidate><div class="note ok" style="margin-bottom:10px">Email verified. Create a password for next time.</div>
+      <label class="f req"><span class="rq">New password (8+ characters)</span><input id="p1" type="password" autocomplete="new-password" required></label>
+      <label class="f req" style="margin-top:10px"><span class="rq">Repeat password</span><input id="p2" type="password" autocomplete="new-password" required></label>
+      <button class="btn pri" style="width:100%;margin-top:12px" id="pb">Save password & continue</button></form>`;
+    $('#pf').onsubmit = async e => { e.preventDefault(); if ($('#p1').value !== $('#p2').value) return say('Passwords do not match'); const b = $('#pb'); busy(b, true); try { await api('POST', '/api/auth/setpassword', { password: $('#p1').value }); done(); } catch (er) { say(er.message); busy(b, false); } };
+  }
+  $$('.tabs button').forEach(b => b.onclick = () => { $$('.tabs button').forEach(x => x.classList.toggle('on', x === b)); say(''); b.dataset.t === 'in' ? signIn() : otp(); });
+  signIn();
+}
+
+/* ================= Shell + router ================= */
+const NAV = [
+  ['sec', 'Workspace'], ['dashboard', 'Dashboard', 'dash'], ['practice', 'Practice library', 'book'], ['incoming', 'Assigned to me', 'inbox'], ['bundles', 'My bundles', 'folder'],
+  ['sec', 'Case processing'], ['bookin', 'Case book-in', 'plus'], ['cases', 'Case worklist', 'list'], ['safetydb', 'Safety database', 'db'],
+  ['sec', 'Instructor', 'admin'], ['review', 'QC review queue', 'check', 'admin'], ['students', 'Students & access', 'users', 'admin'],
+  ['sec', 'Help'], ['help', 'How to process a case', 'help']
+];
+let reviewCount = 0;
+function shell() {
+  const cur = (location.hash.slice(1) || 'dashboard').split('-')[0];
+  const isA = ME.role === 'admin';
+  $('#app').innerHTML = `<div class="shell"><nav class="rail" id="rail"><div style="padding:4px 8px 14px">${brand(true)}</div>
+  ${NAV.filter(n => !n[3] || (n[0] === 'sec' ? (n[2] !== 'admin' || isA) : isA)).filter(n => !(n[0] === 'sec' && n[2] === 'admin' && !isA)).map(n => n[0] === 'sec' ? `<div class="sec">${n[1]}</div>` : `<a href="#${n[0]}" class="${cur === n[0] || (cur === 'bundle' && n[0] === 'bundles') || (cur === 'item' && n[0] === 'bundles') || (cur === 'case' && n[0] === 'cases') ? 'on' : ''}">${ic(n[2])}<span>${n[1]}</span>${n[0] === 'review' && reviewCount ? `<span class="badge">${reviewCount}</span>` : ''}</a>`).join('')}
+  <div class="sp"></div><div style="background:#fff;border-radius:10px;padding:8px 10px;margin:10px 4px 6px">${cdLogo(22)}</div><div class="small" style="padding:4px 12px 10px;color:#7f97b8">Independent training simulator, not affiliated with any commercial safety database. Practice coding list is not MedDRA.</div></nav>
+  <div><header class="top"><button class="btn sm hamb" id="hamb" aria-label="Menu">☰</button><b id="ptitle" style="font-size:16px"></b><span class="sp"></span>${API.mode === 'demo' ? '<span class="mode">Demo mode</span>' : ''}<span class="chip ${isA ? 'a' : 't'}">${isA ? 'Instructor' : 'Student'}</span><button class="btn sm" id="acct" title="Account">${esc(ME.name || ME.email)}</button></header>
+  <main class="main" id="main"></main></div></div>`;
+  $('#hamb').onclick = () => $('#rail').classList.toggle('open');
+  $$('#rail a').forEach(a => a.addEventListener('click', () => $('#rail').classList.remove('open')));
+  $('#acct').onclick = accountBox;
+}
+function accountBox() {
+  const m = modal('Account', `<p><b>${esc(ME.email)}</b><br><span class="muted">${ME.role === 'admin' ? 'Instructor' : 'Student'}${ME.batch ? ' · ' + esc(ME.batch) : ''}</span></p>
+  <h3 style="margin:14px 0 8px">Change password</h3><div class="grid"><label class="f">Current<input type="password" id="pc"></label><label class="f">New (8+)<input type="password" id="pn"></label></div>
+  ${API.mode === 'demo' ? '<p class="small muted" style="margin-top:14px">Demo data lives in this browser only.</p>' : ''}`,
+    [...(API.mode === 'demo' ? [{ label: 'Reset demo data', cls: 'dan', onClick: async () => { if (await confirmBox('Reset demo', 'Erase all demo data in this browser?')) api('POST', '/api/demo/reset'); } }] : []),
+     { label: 'Save password', onClick: async c => { try { await api('POST', '/api/me/password', { current: $('#pc').value, password: $('#pn').value }); toast('Password changed'); c(); } catch (e) { toast(e.message, true); } } },
+     { label: 'Sign out', cls: 'pri', onClick: async c => { await api('POST', '/api/auth/logout'); c(); ME = null; renderLogin(); } }]);
+}
+const VIEWS = {};
+async function router() {
+  if (!ME) return;
+  const h = location.hash.slice(1) || 'dashboard';
+  const [name, arg] = [h.split('-')[0], h.split('-').slice(1).join('-')];
+  shell();
+  const v = VIEWS[name] || VIEWS.dashboard;
+  const main = $('#main');
+  try { await v(main, arg); } catch (e) { if (e.status === 401) { ME = null; return renderLogin('Your session ended. Please sign in again.'); } main.innerHTML = `<div class="note bad">${esc(e.message)}</div>`; }
+  window.scrollTo(0, 0);
+}
+const title = t => { const el = $('#ptitle'); if (el) el.textContent = t; document.title = t + ' — DocVigil'; };
+const head = (t, sub, right = '') => `<div class="pagehead"><div><h1>${esc(t)}</h1>${sub ? `<p>${sub}</p>` : ''}</div><span class="sp"></span>${right}</div>`;
+
+/* ================= Dashboard ================= */
+VIEWS.dashboard = async main => {
+  title('Dashboard');
+  const d = await api('GET', '/api/dashboard'); const c = d.counts;
+  const k = (n, l, href, cls = '') => `<div class="kpi" onclick="location.hash='${href}'"><b class="${cls}">${n}</b><span>${l}</span></div>`;
+  main.innerHTML = head('Good to see you, ' + (ME.name || ME.email.split('@')[0]), 'Your literature and case workload at a glance.', `<a class="btn pri" href="#practice" style="text-decoration:none">Open practice library</a>`) +
+  `<div class="kpis">${k(c.incoming, 'Assigned sets to claim', 'incoming')}${k(c.toScreen, 'Articles to screen', 'bundles')}${k(c.openCases, 'Open cases', 'cases')}${k(c.inQC, 'In QC review', ME.role === 'admin' ? 'review' : 'cases')}${k(c.overdue, 'Overdue cases', 'cases', c.overdue ? 'no' : '')}${k(c.closed, 'Closed cases', 'cases')}</div>
+  <div class="split" style="margin-top:16px"><div class="card"><h2 style="margin-bottom:10px">Cases by due date</h2>${d.dueSoon.length ? `<table class="stack"><thead><tr><th>Case</th><th>Title</th><th>Status</th><th>Due</th></tr></thead><tbody>${d.dueSoon.map(x => `<tr class="click" onclick="location.hash='case-${x.id}'"><td class="mono">${esc(x.caseNo)}</td><td>${esc((x.title || '').slice(0, 70))}</td><td>${statusChip(x.status)} ${x.serious ? '<span class="chip r">Serious</span>' : ''}</td><td>${dueChip(x.due)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">No open cases. Claim a bundle or start a practice article.</div>'}</div>
+  <div class="card"><h2 style="margin-bottom:10px">Recent QC scores</h2>${d.recentScores.length ? d.recentScores.map(s => `<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line);cursor:pointer" onclick="location.hash='case-${s.id}'"><span class="mono">${esc(s.caseNo)}</span><span class="sp"></span>${scoreBar(s.score)}<b>${s.score ?? '—'}</b></div>`).join('') : '<p class="muted">Scores appear here after your instructor reviews a case.</p>'}
+  <h3 style="margin:18px 0 6px">Your workflow</h3><ol class="small" style="padding-left:18px;margin:0;color:var(--mute)"><li>Claim an assigned set or start one from the Practice library</li><li>Screen each article: ICSR, potential ICSR or non-ICSR</li><li>Process the citation, authors and descriptors, then send it to book-in</li><li>Book in the case after the duplicate check</li><li>Complete the case form and submit for QC</li></ol></div></div>`;
+};
+function dueChip(due) { if (!due) return ''; const t = today(); const days = Math.round((new Date(due + 'T00:00:00') - new Date(t + 'T00:00:00')) / 864e5); return `<span class="chip ${days < 0 ? 'r' : days <= 3 ? 'a' : 'm'}">${fmtD(due)} · ${days < 0 ? Math.abs(days) + 'd overdue' : days + 'd left'}</span>`; }
+function scoreBar(s) { if (s == null) return ''; const col = s >= 80 ? 'var(--green)' : s >= 60 ? '#e8a33d' : 'var(--red)'; return `<span class="score"><i style="width:${s}%;background:${col}"></i></span>`; }
+
+/* ================= Bundles ================= */
+function bundleCards(list, incoming) {
+  if (!list.length) return `<div class="card empty">${incoming ? 'Nothing assigned right now. You can start any set yourself from the Practice library.' : 'No bundles yet. Claim one from Assigned to me or start a set in the Practice library.'}</div>`;
+  return `<div class="bundles">${list.map(b => { const pct = b.total ? Math.round(b.done / b.total * 100) : 0; return `<div class="bcard ${pct === 100 ? 'done' : pct ? 'part' : ''}" data-id="${b.id}" tabindex="0">
+    <div class="row"><span class="chip ${pct === 100 ? 't' : 'm'}">${b.done}/${b.total}</span>${b.released ? '<span class="chip g">Complete</span>' : ''}<span class="sp"></span><span class="small muted">${fmtD(b.created)}</span></div>
+    <b>${esc(b.name)}</b><div class="small muted">${esc(b.source || '')}${b.assignedTo ? ' · assigned' : ''}</div><div class="bar"><i style="width:${pct}%"></i></div>
+    ${b.due ? `<span class="small">Due ${fmtD(b.due)}</span>` : ''}${b.assignedBy ? `<span class="small muted">Assigned by ${esc(b.assignedBy)}</span>` : ''}${incoming ? `<button class="btn pri sm claim" data-id="${b.id}">Claim</button>` : ''}</div>`; }).join('')}</div>`;
+}
+VIEWS.incoming = async main => {
+  title('Assigned to me');
+  const list = await api('GET', '/api/bundles?scope=incoming');
+  main.innerHTML = head('Assigned to me', 'Literature sets your instructor assigned to you. Claim one to move it to My bundles and start screening.') + bundleCards(list, true);
+  $$('.claim').forEach(b => b.onclick = async e => { e.stopPropagation(); try { await api('POST', '/api/bundles/' + b.dataset.id + '/claim'); toast('Bundle claimed'); location.hash = 'bundle-' + b.dataset.id; } catch (er) { toast(er.message, true); } });
+  $$('.bcard').forEach(c => c.onclick = () => location.hash = 'bundle-' + c.dataset.id);
+};
+VIEWS.bundles = async main => {
+  title('My bundles');
+  const list = await api('GET', '/api/bundles?scope=personal');
+  let all = []; if (ME.role === 'admin') all = (await api('GET', '/api/bundles?scope=all')).filter(b => b.owner !== ME.id);
+  main.innerHTML = head('My bundles', 'Bundles you have claimed. Open one to screen its articles.') + bundleCards(list) + (all.length ? `<h2 style="margin:22px 0 10px">Students' bundles</h2>` + bundleCards(all) : '');
+  $$('.bcard').forEach(c => c.onclick = () => location.hash = 'bundle-' + c.dataset.id);
+};
+VIEWS.bundle = async (main, id) => {
+  const b = await api('GET', '/api/bundles/' + id); title(b.name);
+  const mine = b.owner === ME.id || ME.role === 'admin';
+  main.innerHTML = head(b.name, `${b.items.length} article(s) · ${esc(b.source || '')} · created ${fmtD(b.created)} by ${esc(b.createdBy)}`, `${!b.claimed ? `<button class="btn pri" id="bclaim">Claim bundle</button>` : ''}${mine && b.claimed ? `<button class="btn" id="brel">Mark bundle complete</button>` : ''}${mine ? `<button class="btn dan" id="bdel">Discard</button>` : ''}`) +
+  `<div class="card scroll"><table class="stack"><thead><tr><th>Work ID</th><th>Status</th><th>Case</th><th>Article title</th><th>Comments</th></tr></thead><tbody>
+  ${b.items.map(i => `<tr class="click" onclick="location.hash='item-${i.id}'"><td class="mono">${esc(i.workId)}</td><td>${statusChip(i.status)}${i.aggregated ? ' <span class="chip t">Aggregated</span>' : ''}${i.check ? (i.check.ok ? ' <span class="chip g">✔ key</span>' : ' <span class="chip r">✘ key: ' + esc(i.check.expected) + '</span>') : ''}${i.sourceKey && ME.role === 'admin' ? ' <span class="mono small muted">' + esc(i.sourceKey) + '</span>' : ''}</td><td>${i.caseNo ? `<span class="mono">${esc(i.caseNo)}</span><div class="small muted">${esc(i.caseDecision || '')}</div>` : ''}</td><td>${esc(i.title)}<div class="small muted">${esc(i.journal || '')} ${i.pub_type ? '· ' + esc(i.pub_type) : ''}</div></td><td><span class="chip m">${i.userComments} user · ${i.sysComments} system</span></td></tr>`).join('')}</tbody></table></div>`;
+  if ($('#bclaim')) $('#bclaim').onclick = async () => { try { await api('POST', '/api/bundles/' + id + '/claim'); router(); } catch (e) { toast(e.message, true); } };
+  if ($('#brel')) $('#brel').onclick = async () => { if (!await confirmBox('Mark bundle complete', 'Mark this bundle complete? Every article must be screened first.')) return; try { await api('POST', '/api/bundles/' + id + '/release'); toast('Bundle marked complete'); router(); } catch (e) { toast(e.message, true); } };
+  if ($('#bdel')) $('#bdel').onclick = async () => { if (!await confirmBox('Discard bundle', 'Discard this bundle and all its work items?')) return; await api('DELETE', '/api/bundles/' + id); location.hash = 'bundles'; };
+};
+
+/* ================= Article view + screening + citation ================= */
+function highlight(text, drugs) {
+  let s = esc(text);
+  const mk = (list, cls) => { const terms = Array.from(new Set(list.filter(t => t && t.length > 2).map(t => t.toLowerCase()))).sort((a, b) => b.length - a.length); if (!terms.length) return; const re = new RegExp('(?<![\\w>-])(' + terms.map(t => esc(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')(?![\\w<])', 'gi'); s = s.replace(/(<[^>]+>)|([^<]+)/g, (m, tagp, txt) => tagp ? tagp : txt.replace(re, `<mark class="${cls}">$1</mark>`)); };
+  mk(drugs, 'd'); mk(C.HL.ae, 'e'); mk(C.HL.patient, 'p');
+  return s;
+}
+const SUBDESC = ['Adverse Reactions', 'Serious', 'Fatal', 'Pregnancy exposure', 'Paediatric use', 'Elderly use', 'Overdose', 'Lack of efficacy', 'Medication error', 'Drug interaction', 'Off-label use', 'Abuse / misuse'];
+VIEWS.item = async (main, id, tab) => {
+  const it = await api('GET', '/api/items/' + id); const a = it.article;
+  title('Work item ' + it.workId);
+  const drugs = (it.descriptors || []).map(d => d.drug).concat(guessDrugs(a));
+  tab = tab || 'article';
+  main.innerHTML = `<div class="row" style="margin-bottom:10px"><a href="#bundle-${it.bundle}" class="small">← ${esc(it.bundleName || 'Bundle')}</a><span class="sp"></span><span class="mono small">Work ID ${esc(it.workId)}</span>${statusChip(it.status)}${it.caseNo ? `<a class="chip t" href="#cases">${esc(it.caseNo)}</a>` : ''}</div>
+  <div class="casebar"><b>Work item ${esc(it.workId)}</b><span>Article ${esc(a.id)}</span><span>Source: ${esc(a.source)}</span>${a.pmid ? `<span>PMID ${esc(a.pmid)}</span>` : ''}<span>Received ${fmtD(it.created)}</span><span class="sp"></span><button class="btn sm" id="cmt">💬 Comments</button>${['ICSR', 'Potential ICSR'].includes(it.status) ? `<button class="btn sm pri" id="crel">${it.citationDone ? 'Book in case' : 'Send to book-in'}</button>` : ''}</div>
+  <div class="tabs">${[['article', 'Article & screening'], ['citation', 'Citation'], ['authors', 'Authors'], ['descriptors', 'Descriptors'], ['audit', 'Audit history']].map(([k, l]) => `<button data-k="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div><div id="tabc"></div>`;
+  $$('.tabs button').forEach(b => b.onclick = () => VIEWS.item(main, id, b.dataset.k));
+  $('#cmt').onclick = () => commentsBox('item', it.id);
+  if ($('#crel')) $('#crel').onclick = async () => {
+    if (it.citationDone) { location.hash = 'bookin-' + it.id; return; }
+    if (!(it.descriptors || []).length) return toast('Add at least one descriptor (drug + sub-descriptor) before sending to book-in', true);
+    if (!await confirmBox('Send to case book-in', 'Citation and descriptors are done for work item ' + it.workId + '. Send it to case book-in now?', 'Send to book-in')) return;
+    try { await api('POST', '/api/items/' + it.id + '/release'); toast('Sent to case book-in'); location.hash = 'bookin-' + it.id; } catch (e) { toast(e.message, true); }
+  };
+  const T = $('#tabc');
+  if (tab === 'article') {
+    const dup = await api('GET', '/api/articles/' + a.id + '/duplicates');
+    T.innerHTML = `<div class="split"><div class="card"><h2 style="margin-bottom:12px">Article details</h2>
+      <div class="dl"><div style="grid-column:1/-1"><b>Citation</b>${esc(C.vancouver(a))}</div><div style="grid-column:1/-1"><b>Journal</b>${esc(a.journal)}</div><div><b>Issue</b>${esc(a.issue || '—')}</div><div><b>Pages</b>${esc(a.pages || 'no pagination')}</div><div><b>Volume</b>${esc(a.volume || '—')}</div><div><b>Publication date</b>${esc(a.pub_date)}</div><div><b>Publication type</b>${esc(a.pub_type || '—')}</div><div><b>Language</b>${esc(a.language || '—')}</div></div>
+      <h3 style="margin:14px 0 4px">Article title</h3><p style="margin:0;font-size:16px" class="hl">${highlight(a.title, drugs)}</p>
+      <div class="row small" style="margin:10px 0">${a.doi ? `<a href="https://doi.org/${encodeURI(a.doi)}" target="_blank" rel="noopener">doi:${esc(a.doi)}</a>` : ''}${a.pmid ? `<a href="https://pubmed.ncbi.nlm.nih.gov/${encodeURIComponent(a.pmid)}/" target="_blank" rel="noopener">Open in PubMed</a>` : ''}</div>
+      <h3 style="margin:10px 0 6px">Authors</h3><div class="authors">${(a.authors || []).map(x => `<span class="chip">${esc(x)}</span>`).join('') || '<span class="muted">None listed</span>'}</div>
+      <h3 style="margin:12px 0 4px">Affiliations</h3><p class="small" style="margin:0">${esc((a.affiliations || []).join(' ; ') || '—')}</p>
+      <div class="row" style="margin:16px 0 6px"><h3>Abstract</h3><span class="sp"></span><label class="row small"><input type="checkbox" id="hlt" checked> Colour key terms</label></div>
+      <div class="small row" style="gap:6px;margin-bottom:6px"><mark class="d">drug</mark><mark class="e">adverse event / seriousness</mark><mark class="p">patient</mark></div>
+      <div class="abstract hl" id="abs">${highlight(a.abstract || 'No abstract available — screen the full text.', drugs)}</div></div>
+      <div><div class="card"><h2 style="margin-bottom:10px">Screening assessment</h2>
+        ${[['ICSR', 'Valid ICSR — identifiable patient, reporter, suspect drug and event'], ['Potential ICSR', 'Possibly an ICSR — needs full text or more information'], ['Non-ICSR', 'Safety information but no identifiable patient'], ['Not relevant', 'No human safety information (animal / in-vitro study)'], ['Duplicate article', 'This exact article was already received — do not process again']].map(([v, d]) => `<label class="choice"><input type="radio" name="cls" value="${v}" ${it.status === v ? 'checked' : ''}><span><b>${v}</b><br><span class="small muted">${d}</span></span></label>`).join('')}
+        <label class="row small" style="margin:8px 0"><input type="checkbox" id="agg" ${it.aggregated ? 'checked' : ''}> Aggregated safety data (for PSUR / signal review)</label>
+        <label class="f">Reason / basis<select id="rsn"><option></option>${['Identifiable patient and reporter', 'No identifiable patient', 'No suspect company product', 'No adverse event described', 'Aggregate data only (study / cohort)', 'Review article', 'Animal / in-vitro study', 'Full text needed', 'Same article already received', 'Other'].map(x => `<option ${it.reason === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+        <button class="btn pri" id="sav" style="width:100%;margin-top:10px">Save assessment</button>
+        ${it.revealed ? `<div class="note ${it.revealed.ok ? 'ok' : 'bad'}" style="margin-top:12px"><b>${it.revealed.ok ? 'Correct' : 'Check again'} — answer key: ${esc(it.revealed.expected)}${it.revealed.cases > 1 ? ' (' + it.revealed.cases + ' separate cases)' : ''}${it.revealed.aggregated ? ' · aggregated safety data' : ''}</b><br>${it.revealed.note ? esc(it.revealed.note) : 'The full model-answer note unlocks when your instructor closes your case after QC.'}</div>` : ''}
+      </div>
+      <div class="card" style="margin-top:12px"><h3 style="margin-bottom:6px">Article duplicate check</h3>${dup.articles.length || dup.cases.length ? `<div class="note">${dup.articles.map(x => `Same article already received (ID ${esc(x.id)}) — ${esc(x.statuses.join(', ') || 'unassessed')}`).join('<br>')}${dup.cases.map(x => `<br>Already linked to case <a href="#case-${x.id}">${esc(x.caseNo)}</a> (${esc(x.status)})`).join('')}</div>` : '<div class="note ok">No other copy of this article (DOI / PMID / title) in the system.</div>'}</div></div></div>`;
+    $('#hlt').onchange = e => $$('.hl').forEach(x => x.classList.toggle('nohl', !e.target.checked));
+    $('#sav').onclick = async () => {
+      const v = ($('input[name=cls]:checked') || {}).value; if (!v) return toast('Choose a classification', true);
+      try { await api('PATCH', '/api/items/' + it.id, { status: v, reason: $('#rsn').value, aggregated: $('#agg').checked }); toast('Assessment saved'); VIEWS.item(main, id, ['ICSR', 'Potential ICSR'].includes(v) ? 'citation' : 'article'); } catch (e) { toast(e.message, true); }
+    };
+  }
+  if (tab === 'citation') {
+    T.innerHTML = `<div class="card"><h2 style="margin-bottom:12px">Citation</h2><div class="grid" id="cf">
+      <label class="f req" style="grid-column:1/-1"><span class="rq">Title</span><textarea data-k="title" style="min-height:60px">${esc(a.title)}</textarea></label>
+      <label class="f req"><span class="rq">Journal</span><input data-k="journal" value="${esc(a.journal)}"></label><label class="f">Journal abbreviation<input data-k="journal_abbr" value="${esc(a.journal_abbr)}"></label>
+      <label class="f">Volume<input data-k="volume" value="${esc(a.volume)}"></label><label class="f">Issue no<input data-k="issue" value="${esc(a.issue)}"></label><label class="f">Pages<input data-k="pages" value="${esc(a.pages)}"></label>
+      <label class="f req"><span class="rq">Citation date</span><input data-k="pub_date" value="${esc(a.pub_date)}" placeholder="YYYY-MM"></label>
+      <label class="f" style="grid-column:span 2">DOI<input data-k="doi" value="${esc(a.doi)}"></label><label class="f" style="grid-column:span 2">URL<input data-k="url" value="${esc(a.url)}"></label>
+      <label class="f req"><span class="rq">Country</span><input data-k="country" value="${esc(a.country)}"></label><label class="f req"><span class="rq">Language</span><input data-k="language" value="${esc(a.language)}"></label>
+      <label class="f req"><span class="rq">Type</span><select data-k="pub_type">${['Case Report', 'Case Series', 'Journal Article', 'Conference Abstract', 'Review', 'Letter', 'Clinical Trial', 'Observational Study', 'Meta-Analysis', 'Animal study'].concat(a.pub_type && !['Case Report'].includes(a.pub_type) ? [a.pub_type] : []).map(x => `<option ${a.pub_type === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
+      <label class="f" style="grid-column:1/-1">Abstract<textarea data-k="abstract" style="min-height:140px">${esc(a.abstract)}</textarea></label></div>
+      <div class="note i" style="margin-top:12px"><b>Generated citation (Vancouver):</b> <span id="vanc">${esc(C.vancouver(a))}</span></div>
+      <div class="row" style="margin-top:12px">${a.doi ? `<a class="btn" href="https://doi.org/${encodeURI(a.doi)}" target="_blank" rel="noopener" style="text-decoration:none">Validate DOI link ↗</a>` : ''}<button class="btn" id="cpy">Copy citation</button><span class="sp"></span><button class="btn pri" id="csave">Save</button></div></div>`;
+    $('#cpy').onclick = () => copyText($('#vanc').textContent);
+    $('#csave').onclick = async () => { const body = {}; $$('#cf [data-k]').forEach(x => body[x.dataset.k] = x.value.trim()); if (!body.title || !body.journal || !body.pub_date) return toast('Title, journal and citation date are mandatory', true); try { const r = await api('PATCH', '/api/articles/' + a.id, body); $('#vanc').textContent = C.vancouver(r); toast('Citation saved'); } catch (e) { toast(e.message, true); } };
+  }
+  if (tab === 'authors') {
+    let au = (a.authors || []).slice(), af = (a.affiliations || []).slice();
+    const draw = () => { T.innerHTML = `<div class="split" style="grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)"><div class="card"><h2 style="margin-bottom:10px">Authors</h2><div class="row"><input id="an" placeholder="Last name + initials, e.g. Krug AS"><button class="btn" id="aadd">+ Add</button></div>
+      <p class="small muted">The first author is the primary reporter for a literature case.</p>${au.map((x, i) => `<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><span class="chip ${i ? '' : 't'}">${i ? i + 1 : 'Primary'}</span><input value="${esc(x)}" data-ai="${i}" style="flex:1"><button class="btn sm" data-up="${i}" ${i ? '' : 'disabled'} aria-label="Move up">↑</button><button class="btn sm dan" data-ad="${i}" aria-label="Delete">✕</button></div>`).join('')}</div>
+      <div class="card"><h2 style="margin-bottom:10px">Affiliations</h2><div class="row"><input id="fn" placeholder="(Authors) Department, Institution, City, Country"><button class="btn" id="fadd">+ Add</button></div>${af.map((x, i) => `<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><textarea data-fi="${i}" style="flex:1;min-height:56px">${esc(x)}</textarea><button class="btn sm dan" data-fd="${i}" aria-label="Delete">✕</button></div>`).join('')}</div></div>
+      <div class="row" style="margin-top:12px"><span class="sp"></span><button class="btn pri" id="asave">Save authors & affiliations</button></div>`;
+      $('#aadd').onclick = () => { const v = $('#an').value.trim(); if (v) { au.push(v); draw(); } };
+      $('#fadd').onclick = () => { const v = $('#fn').value.trim(); if (v) { af.push(v); draw(); } };
+      $$('[data-ai]').forEach(x => x.oninput = () => au[+x.dataset.ai] = x.value);
+      $$('[data-fi]').forEach(x => x.oninput = () => af[+x.dataset.fi] = x.value);
+      $$('[data-ad]').forEach(x => x.onclick = () => { au.splice(+x.dataset.ad, 1); draw(); });
+      $$('[data-fd]').forEach(x => x.onclick = () => { af.splice(+x.dataset.fd, 1); draw(); });
+      $$('[data-up]').forEach(x => x.onclick = () => { const i = +x.dataset.up; [au[i - 1], au[i]] = [au[i], au[i - 1]]; draw(); });
+      $('#asave').onclick = async () => { try { await api('PATCH', '/api/articles/' + a.id, { authors: au.filter(Boolean), affiliations: af.filter(Boolean) }); toast('Authors saved'); } catch (e) { toast(e.message, true); } };
+    }; draw();
+  }
+  if (tab === 'descriptors') {
+    let ds = (it.descriptors || []).slice();
+    const draw = () => { T.innerHTML = `<div class="card"><h2 style="margin-bottom:4px">Descriptors</h2><p class="small muted" style="margin-top:0">Tag the company product(s) in this article and what kind of safety information it contains. At least one is needed before sending to book-in.</p>
+      <div class="row"><input id="dd" placeholder="Product, e.g. Metformin" style="flex:2 1 200px" list="druglist"><datalist id="druglist">${guessDrugs(a).map(g => `<option value="${esc(g)}">`).join('')}</datalist><select id="ds" style="flex:1 1 180px">${SUBDESC.map(s => `<option>${s}</option>`).join('')}</select><button class="btn" id="dadd">+ Add</button></div>
+      <table class="stack" style="margin-top:12px"><thead><tr><th>Descriptor</th><th>Sub-descriptor</th><th></th></tr></thead><tbody>${ds.map((d, i) => `<tr><td>${esc(d.drug)}</td><td>${esc(d.sub)}</td><td><button class="btn sm dan" data-dd="${i}">Remove</button></td></tr>`).join('') || '<tr><td colspan="3" class="muted">No descriptors yet</td></tr>'}</tbody></table>
+      <div class="row" style="margin-top:12px"><span class="sp"></span><button class="btn pri" id="dsave">Save descriptors</button></div></div>`;
+      $('#dadd').onclick = () => { const d = $('#dd').value.trim(); if (!d) return; ds.push({ drug: d.charAt(0).toUpperCase() + d.slice(1), sub: $('#ds').value }); draw(); };
+      $$('[data-dd]').forEach(x => x.onclick = () => { ds.splice(+x.dataset.dd, 1); draw(); });
+      $('#dsave').onclick = async () => { try { await api('PATCH', '/api/items/' + it.id, { descriptors: ds }); toast('Descriptors saved'); VIEWS.item(main, id, 'descriptors'); } catch (e) { toast(e.message, true); } };
+    }; draw();
+  }
+  if (tab === 'audit') {
+    const [ia, aa] = await Promise.all([api('GET', '/api/audit?entity=item&id=' + it.id), api('GET', '/api/audit?entity=article&id=' + a.id)]);
+    T.innerHTML = auditTable(ia.concat(aa).sort((x, y) => y.at.localeCompare(x.at)));
+  }
+};
+function guessDrugs(a) { const known = ['allopurinol', 'phenytoin', 'amoxicillin-clavulanate', 'vancomycin', 'haloperidol', 'lithium', 'sodium valproate', 'clozapine', 'heparin', 'insulin glargine', 'infliximab', 'empagliflozin', 'metformin', 'semaglutide', 'tirzepatide', 'carbamazepine', 'isoniazid', 'rifampicin', 'pyrazinamide', 'ethambutol', 'valproate', 'sodium valproate', 'gliclazide', 'clarithromycin', 'enalapril', 'ramipril', 'lisinopril', 'atorvastatin', 'amoxicillin', 'paracetamol', 'ibuprofen', 'warfarin', 'baricitinib', 'insulin', 'prednisolone', 'aspirin', 'clopidogrel', 'amlodipine', 'levetiracetam', 'phenytoin', 'methotrexate', 'ciprofloxacin', 'azithromycin', 'vancomycin', 'ceftriaxone', 'omeprazole', 'pantoprazole', 'sertraline', 'fluoxetine', 'olanzapine', 'haloperidol', 'lithium', 'digoxin', 'furosemide', 'heparin', 'rivaroxaban', 'apixaban', 'dapagliflozin', 'empagliflozin', 'sitagliptin', 'glimepiride', 'pembrolizumab', 'nivolumab', 'adalimumab', 'infliximab', 'rituximab', 'tramadol', 'morphine', 'ondansetron', 'hydroxychloroquine', 'ivermectin', 'remdesivir']; const t = ((a.title || '') + ' ' + (a.abstract || '')).toLowerCase(); return known.filter(k => t.includes(k)); }
+function auditTable(rows) { return `<div class="card scroll"><h2 style="margin-bottom:10px">Audit history</h2>${rows.length ? `<table class="stack"><thead><tr><th>Field</th><th>Previous value</th><th>Updated value</th><th>Updated by</th><th>Updated on</th></tr></thead><tbody>${rows.map(r => `<tr><td class="mono" style="font-size:12px">${esc(r.field)}</td><td class="small">${esc(r.old)}</td><td class="small">${esc(r.new)}</td><td class="small">${esc(r.user)}</td><td class="small" style="white-space:nowrap">${fmtDT(r.at)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">No changes recorded yet.</div>'}</div>`; }
+async function commentsBox(entity, id) {
+  const m = modal('Comments', '<div id="cbx">Loading…</div>', [], {});
+  const draw = async (tab = 'all') => {
+    const list = await api('GET', `/api/comments?entity=${entity}&id=${id}`); const au = await api('GET', `/api/audit?entity=${entity}&id=${id}`);
+    const show = tab === 'user' ? list.filter(c => !c.system) : tab === 'system' ? list.filter(c => c.system) : list;
+    $('#cbx', m.el).innerHTML = `<textarea id="ctext" placeholder="Write a note for this item"></textarea><div class="row" style="margin:8px 0 12px"><span class="sp"></span><button class="btn pri" id="cadd">Add</button></div>
+    <div class="tabs">${[['all', 'Everything (' + list.length + ')'], ['user', 'People (' + list.filter(c => !c.system).length + ')'], ['system', 'Automatic (' + list.filter(c => c.system).length + ')'], ['audit', 'Change log']].map(([k, l]) => `<button data-c="${k}" class="${k === tab ? 'on' : ''}">${l}</button>`).join('')}</div>
+    ${tab === 'audit' ? au.map(r => `<div class="small" style="padding:6px 0;border-bottom:1px solid var(--line)"><b>${esc(r.user)}</b> · ${fmtDT(r.at)}<br>${esc(r.field)}: ${esc(r.old)} → ${esc(r.new)}</div>`).join('') || '<p class="muted">No audit entries</p>' : show.map(c => `<div style="padding:8px 0;border-bottom:1px solid var(--line)"><div class="small"><b>${esc(c.system ? 'System' : c.user)}</b> | ${fmtDT(c.at)}</div><div>${esc(c.text)}</div></div>`).join('') || '<p class="muted">No comments</p>'}`;
+    $('#cadd', m.el).onclick = async () => { try { await api('POST', '/api/comments', { entity, id, text: $('#ctext', m.el).value }); draw(tab); } catch (e) { toast(e.message, true); } };
+    $$('[data-c]', m.el).forEach(b => b.onclick = () => draw(b.dataset.c));
+  };
+  draw();
+}
+
+/* ================= Practice library ================= */
+VIEWS.practice = async main => {
+  title('Practice library');
+  const isA = ME.role === 'admin';
+  const lib = await api('GET', '/api/library');
+  let students = []; if (isA) students = (await api('GET', '/api/admin/users')).filter(u => u.role === 'student' && u.status === 'active');
+  main.innerHTML = head('Practice library', '100 synthetic literature articles in 10 weekly sets. Each set mixes single-patient ICSRs, case series, non-ICSRs, fatal cases and duplicates. Every article has an expert answer key used for automatic QC.') +
+  `<div class="bundles">${lib.sets.map(s => `<div class="bcard" style="cursor:default"><div class="row"><b style="font-size:17px">Set ${s.set}</b><span class="sp"></span>${s.started ? '<span class="chip t">Started</span>' : ''}</div>
+    <span class="small muted">${s.count} articles · ${Object.entries(s.levels).map(([k, v]) => v + ' ' + k.toLowerCase()).join(', ')}</span>
+    <div class="row">${isA ? `<button class="btn pri sm" data-assign="${s.set}">Assign to students</button><button class="btn sm" data-start="${s.set}">Open myself</button>` : `<button class="btn pri sm" data-start="${s.set}">${s.started ? 'Start again' : 'Start set'}</button>`}</div></div>`).join('')}</div>
+  <div class="card scroll" style="margin-top:16px"><div class="row" style="margin-bottom:8px"><h2>All 100 articles</h2><span class="sp"></span><input id="lq" placeholder="Filter by title, level or type" style="max-width:280px"></div>
+  <table class="stack" id="lt"><thead><tr><th>ID</th><th>Set</th><th>Level</th><th>Type</th><th>Title</th><th></th></tr></thead><tbody>${lib.sources.map(s => `<tr data-s="${esc((s.key + ' ' + s.title + ' ' + s.level + ' ' + s.pub_type).toLowerCase())}"><td class="mono">${esc(s.key)}</td><td>${s.set}</td><td><span class="chip ${s.level === 'Beginner' ? 't' : s.level === 'Intermediate' ? 'a' : 'r'}">${esc(s.level)}</span></td><td class="small">${esc(s.pub_type)}</td><td>${esc(s.title)}</td><td><button class="btn sm" data-one="${esc(s.key)}">Practise</button></td></tr>`).join('')}</tbody></table></div>
+  <p class="small muted" style="margin-top:12px">All articles, journals, authors and patients are invented for training. Journal names are marked "(synthetic)".</p>`;
+  $('#lq').oninput = e => $$('#lt tbody tr').forEach(tr => tr.style.display = tr.dataset.s.includes(e.target.value.toLowerCase()) ? '' : 'none');
+  $$('[data-start]').forEach(b => b.onclick = async () => { try { const bd = await api('POST', '/api/library/sets/' + b.dataset.start + '/start', {}); toast('Set ' + b.dataset.start + ' added to your personal bundles'); location.hash = 'bundle-' + bd.id; } catch (e) { toast(e.message, true); } });
+  $$('[data-one]').forEach(b => b.onclick = async () => { try { const bd = await api('POST', '/api/library/sources/' + b.dataset.one + '/start'); location.hash = 'bundle-' + bd.id; } catch (e) { toast(e.message, true); } });
+  $$('[data-assign]').forEach(b => b.onclick = () => {
+    const n = b.dataset.assign;
+    modal('Assign set ' + n, students.length ? `<p class="small muted" style="margin-top:0">Each selected student gets their own copy under "Assigned to me" and claims it to start.</p><label class="row small" style="margin-bottom:8px"><input type="checkbox" id="asall"> Select all (${students.length})</label>
+      <div style="max-height:300px;overflow-y:auto;border:1px solid var(--line);border-radius:8px;padding:6px 10px">${students.map(s => `<label class="row small" style="padding:5px 0"><input type="checkbox" class="aspick" value="${s.id}"> ${esc(s.name || s.email)} <span class="muted">${esc(s.batch || '')}</span></label>`).join('')}</div>
+      <label class="f" style="margin-top:10px">Due date (optional)<input type="date" id="asdue"></label>` : '<p>No active students yet. Add them in Students &amp; access.</p>',
+      students.length ? [{ label: 'Cancel' }, { label: 'Assign', cls: 'pri', onClick: async c => { const ids = $$('.aspick').filter(x => x.checked).map(x => Number(x.value)); if (!ids.length) return toast('Pick at least one student', true); try { const r = await api('POST', '/api/library/sets/' + n + '/start', { assignTo: ids, due: $('#asdue').value }); toast('Set ' + n + ' assigned to ' + r.assigned + ' student(s)'); c(); } catch (e) { toast(e.message, true); } } }] : []);
+    const all = $('#asall'); if (all) all.onchange = () => $$('.aspick').forEach(x => x.checked = all.checked);
+  });
+};
+
+/* ================= Case book-in + duplicate check ================= */
+VIEWS.bookin = async (main, itemId) => {
+  title('Case book-in');
+  let it = null, a = null;
+  if (itemId) { it = await api('GET', '/api/items/' + itemId); a = it.article; }
+  const fa = a && (a.authors || [])[0] ? a.authors[0] : '';
+  const drug = it && (it.descriptors || [])[0] ? it.descriptors[0].drug : '';
+  main.innerHTML = head('Case book-in', it ? 'From literature: ' + esc(a.title) : 'Initial receipt of a new report (spontaneous, study or literature). Run the duplicate check before booking in.') +
+  `${it && it.caseNo ? `<div class="note" style="margin-bottom:12px">This article already produced ${esc(it.caseNo)} (${esc(it.caseDecision || '')}). Book in again only if the article describes another patient.</div>` : ''}
+  <form class="card" id="bf"><h2 style="margin-bottom:10px">Initial information</h2><div class="grid">
+    <label class="f req"><span class="rq">Initial receipt date (Day 0)</span><input type="date" name="receipt" value="${today()}"></label>
+    <label class="f req"><span class="rq">Report type</span><select name="reportType">${['Literature', 'Spontaneous', 'Study', 'Solicited', 'Regulatory authority'].map(x => `<option ${(it ? 'Literature' : 'Spontaneous') === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+    <label class="f req"><span class="rq">Country of occurrence</span><input name="country" value="${esc(a ? a.country : '')}"></label>
+    <label class="f">Reporter<input name="reporter" value="${esc(fa ? 'Dr ' + fa.split(' ').slice(1).join(' ') + ' ' + fa.split(' ')[0] : '')}"></label>
+    <label class="f">Patient initials<input name="initials" maxlength="6"></label><label class="f">Age (years)<input name="age" type="number" min="0" max="120"></label>
+    <label class="f">Sex<select name="sex"><option></option><option>Male</option><option>Female</option><option>Unknown</option></select></label>
+    <label class="f req"><span class="rq">Suspect product</span><input name="drug" value="${esc(drug)}"></label><label class="f req"><span class="rq">Event (verbatim)</span><input name="event"></label>
+  </div><div class="row" style="margin-top:12px"><span class="small muted">Literature identifiers: ${a ? esc((a.doi ? 'DOI ' + a.doi : '') + (a.pmid ? ' PMID ' + a.pmid : '')) || 'none' : '—'}</span><span class="sp"></span><button class="btn pri">Run duplicate check</button></div></form>
+  <div id="dres" style="margin-top:14px"></div>`;
+  $('#bf').onsubmit = async e => {
+    e.preventDefault();
+    const q = Object.fromEntries(new FormData($('#bf')).entries());
+    if (!q.drug || !q.event) return toast('Suspect product and event are needed for the duplicate search', true);
+    if (a) { q.doi = a.doi; q.pmid = a.pmid; }
+    const res = await api('POST', '/api/duplicates', q);
+    $('#dres').innerHTML = `<div class="card"><h2 style="margin-bottom:4px">Duplicate search results</h2><p class="small muted" style="margin-top:0">Matched on suspect product, event, patient details, reporter, country and literature reference. Review each probable match before deciding.</p>
+    ${res.length ? `<div class="scroll"><table class="stack"><thead><tr><th></th><th>Case</th><th>Match</th><th>Patient</th><th>Suspect / events</th><th>Reporter</th><th>Received</th></tr></thead><tbody>${res.map(r => `<tr><td><input type="radio" name="pick" value="${esc(r.caseNo)}" aria-label="Select ${esc(r.caseNo)}"></td><td><a href="#case-${r.id}" target="_blank" class="mono">${esc(r.caseNo)}</a><div class="small muted">${esc(r.reportType || '')}</div></td><td>${scoreBar(r.score)} <b>${r.score}</b><div class="small"><span class="chip ${r.score >= 70 ? 'r' : r.score >= 45 ? 'a' : 'm'}">${esc(r.verdict)}</span></div><div class="small muted">${esc(r.why.join(', '))}</div></td><td>${esc([r.initials, r.age, r.sex].filter(x => x !== '' && x != null).join(' / '))}</td><td>${esc(r.suspect.join(', '))}<div class="small muted">${esc(r.events.join(', '))}</div></td><td>${esc(r.reporter)}</td><td>${fmtD(r.receipt)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="note ok">No potential duplicates found.</div>'}
+    <h3 style="margin:16px 0 8px">Decision</h3>
+    <label class="choice"><input type="radio" name="dec" value="new" checked><span><b>New case</b> — no duplicate; book in a new initial case</span></label>
+    <label class="choice"><input type="radio" name="dec" value="followup"><span><b>Follow-up</b> — same patient and event as the selected case; book in follow-up information linked to it</span></label>
+    <label class="choice"><input type="radio" name="dec" value="duplicate"><span><b>Duplicate</b> — exact duplicate of the selected case; do not book in, note it on that case</span></label>
+    <div class="row"><span class="sp"></span><button class="btn pri" id="bdo">Confirm book-in</button></div></div>`;
+    $('#bdo').onclick = async () => {
+      const dec = $('input[name=dec]:checked').value, pick = ($('input[name=pick]:checked') || {}).value;
+      if (dec !== 'new' && !pick) return toast('Select the existing case in the results table', true);
+      try { const r = await api('POST', '/api/cases', Object.assign({}, q, { itemId: it ? it.id : undefined, decision: dec, linkTo: pick })); if (r.duplicate) { toast('Recorded as duplicate of ' + r.caseNo); location.hash = it ? 'item-' + it.id : 'cases'; } else { toast('Booked in ' + r.caseNo); location.hash = 'case-' + r.id; } } catch (e) { toast(e.message, true); }
+    };
+  };
+};
+
+/* ================= Case worklist / safety DB ================= */
+function caseTable(list, opts = {}) {
+  if (!list.length) return '<div class="card empty">No cases.</div>';
+  return `<div class="card scroll"><table class="stack"><thead><tr><th>Case no.</th><th>Status</th><th>Type</th><th>Patient</th><th>Suspect</th><th>Events</th>${opts.owner ? '<th>Owner</th>' : ''}<th>Due / received</th>${opts.score ? '<th>Score</th>' : ''}</tr></thead><tbody>
+  ${list.map(c => `<tr class="click" onclick="location.hash='case-${c.id}'"><td class="mono">${esc(c.caseNo)}</td><td>${statusChip(c.status)}${c.serious ? ' <span class="chip r">Serious</span>' : ''}</td><td>${esc(c.reportType || '')}</td><td>${esc([c.initials, c.age, c.sex].filter(x => x !== '' && x != null).join(' / '))}</td><td>${esc((c.suspect || []).join(', '))}</td><td class="small">${esc((c.events || []).join(', '))}</td>${opts.owner ? `<td class="small">${esc(c.ownerEmail)}</td>` : ''}<td>${c.seed ? fmtD(c.receipt) : dueChip(c.due)}</td>${opts.score ? `<td>${c.score != null ? scoreBar(c.score) + ' ' + c.score : ''}</td>` : ''}</tr>`).join('')}</tbody></table></div>`;
+}
+VIEWS.cases = async main => {
+  title('Case worklist');
+  const mine = await api('GET', '/api/cases?scope=mine');
+  let all = []; if (ME.role === 'admin') all = await api('GET', '/api/cases?scope=all');
+  main.innerHTML = head('Case worklist', 'Cases you booked in. Day 0 is the initial receipt date; serious cases are due in 15 calendar days, non-serious in 90.', `<a class="btn pri" href="#bookin" style="text-decoration:none">+ Book in a case</a>`) + caseTable(mine, { score: true }) +
+  (ME.role === 'admin' ? `<h2 style="margin:22px 0 10px">All student cases</h2>` + caseTable(all.filter(c => c.owner !== ME.id), { owner: true, score: true }) : '');
+};
+VIEWS.safetydb = async main => {
+  title('Safety database');
+  const list = await api('GET', '/api/cases?scope=db');
+  main.innerHTML = head('Safety database search', 'Everything the duplicate check searches: the training safety database plus your own cases.') +
+  `<div class="card" style="margin-bottom:12px"><div class="grid"><label class="f">Search<input id="fq" placeholder="Case no., drug, event, initials, reporter…"></label><label class="f">Report type<select id="ft"><option value="">All</option><option>Literature</option><option>Spontaneous</option><option>Study</option></select></label></div></div><div id="dbl"></div>`;
+  const draw = () => { const q = $('#fq').value.toLowerCase(), t = $('#ft').value; $('#dbl').innerHTML = caseTable(list.filter(c => (!t || c.reportType === t) && (!q || JSON.stringify(c).toLowerCase().includes(q))), { owner: true }); };
+  $('#fq').oninput = draw; $('#ft').onchange = draw; draw();
+};
+
+/* ================= Case form ================= */
+const ROUTES = ['Oral', 'Intravenous', 'Intramuscular', 'Subcutaneous', 'Topical', 'Inhalation', 'Transdermal', 'Rectal', 'Ophthalmic', 'Intrathecal', 'Unknown'];
+const ACTIONS = ['Drug withdrawn', 'Dose reduced', 'Dose increased', 'Dose not changed', 'Not applicable', 'Unknown'];
+const OUTCOMES = ['Recovered', 'Recovering', 'Not recovered', 'Recovered with sequelae', 'Fatal', 'Unknown'];
+const CAUS = ['Certain', 'Probable', 'Possible', 'Unlikely', 'Conditional', 'Unassessable'];
+const SERLAB = { death: 'Results in death', lifeThreatening: 'Life-threatening', hospitalisation: 'Hospitalisation / prolonged', disability: 'Disability / incapacity', congenital: 'Congenital anomaly', ime: 'Medically important' };
+const NARANJO = [['Are there previous conclusive reports on this reaction?', 1, 0, 0], ['Did the event appear after the suspected drug was given?', 2, -1, 0], ['Did the reaction improve when the drug was stopped or an antagonist given?', 1, 0, 0], ['Did the reaction reappear when the drug was re-administered?', 2, -1, 0], ['Are there alternative causes that could have caused the reaction?', -1, 2, 0], ['Did the reaction reappear when a placebo was given?', -1, 1, 0], ['Was the drug detected in blood or other fluids in toxic concentrations?', 1, 0, 0], ['Was the reaction more severe when the dose was increased, or less severe when decreased?', 1, 0, 0], ['Did the patient have a similar reaction to the same or similar drugs before?', 1, 0, 0], ['Was the event confirmed by objective evidence?', 1, 0, 0]];
+const fld = (label, path, v, type = 'text', opts) => { const req = label.endsWith('*'); const l = esc(label.replace(/\*$/, '')); const L = `<span class="${req ? 'rq' : ''}">${l}</span>`; if (opts) return `<label class="f">${L}<select data-b="${path}"><option></option>${opts.map(o => `<option ${String(v ?? '') === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`; if (type === 'area') return `<label class="f" style="grid-column:1/-1">${L}<textarea data-b="${path}">${esc(v)}</textarea></label>`; return `<label class="f">${L}<input type="${type}" data-b="${path}" value="${esc(v ?? '')}"></label>`; };
+const chk = (label, path, v) => `<label class="row small" style="gap:6px"><input type="checkbox" data-b="${path}" ${v ? 'checked' : ''}> ${esc(label)}</label>`;
+
+VIEWS.case = async (main, id) => {
+  let cs = await api('GET', '/api/cases/' + id);
+  let d = cs.data, dirty = false, tab = sessionStorageGet('casetab-' + id) || 'general';
+  const isA = ME.role === 'admin';
+  const editable = !cs.seed && (['Data Entry', 'Returned'].includes(cs.status) || isA) && cs.status !== 'Deleted' && (cs.owner === ME.id || isA);
+  title(cs.caseNo);
+  const draw = () => {
+    const v = C.validity(d), tl = C.timeline(d);
+    main.innerHTML = `<div class="casebar"><b class="mono" style="font-size:15px">${esc(cs.caseNo)}</b>${statusChip(cs.status)}<span class="chip">${esc(d.general.reportType)}</span>${d.general.followUp ? `<span class="chip a">Follow-up to ${esc(cs.linkedTo)}</span>` : '<span class="chip">Initial</span>'}<span class="chip ${tl.serious ? 'r' : ''}">${tl.serious ? 'Serious' : 'Non-serious'}</span><span class="chip ${v.valid ? 'g' : 'a'}">${v.valid ? 'Valid ICSR' : 'Not yet valid'}</span><span>Day 0 ${fmtD(tl.dayZero)} · ${tl.clock}-day clock · due <b>${fmtD(tl.due)}</b></span><span class="sp"></span><span class="small">${esc(cs.ownerEmail)} · v${cs.version}</span></div>
+    ${cs.status === 'Returned' && cs.review ? `<div class="note bad" style="margin-bottom:12px"><b>Returned by QC</b> (score ${cs.review.score ?? '—'}): ${esc(cs.review.feedback)}</div>` : ''}
+    ${cs.status === 'Closed' && cs.review ? `<div class="note ok" style="margin-bottom:12px"><b>QC passed · score ${cs.review.score ?? '—'}</b>${cs.review.feedback ? ' — ' + esc(cs.review.feedback) : ''}${cs.answerNote ? '<br><b>Model answer:</b> ' + esc(cs.answerNote) : ''}</div>` : ''}
+    <div class="row" style="margin-bottom:10px">${editable ? `<button class="btn pri" id="csv">Save</button>` : '<span class="chip m">Read-only</span>'}<button class="btn" id="cval">Validity check</button><button class="btn" id="ccomp">Completeness</button><button class="btn" id="cdup">Duplicate check</button><button class="btn" id="cnar">Auto-narrative</button><button class="btn" id="ccio">CIOMS-I</button><button class="btn" id="cxml">E2B(R3) XML</button><button class="btn" id="ccm">Comments</button><span class="sp"></span>${editable && cs.status !== 'QC Review' ? `<button class="btn pri" id="csub">Submit for QC</button>` : ''}${editable && cs.status !== 'Closed' ? `<button class="btn dan sm" id="cdel">Delete</button>` : ''}</div>
+    <div class="${isA && cs.status === 'QC Review' ? 'split qc' : ''}"><div><div class="tabs">${[['general', 'General'], ['patient', 'Patient'], ['products', 'Products'], ['events', 'Events'], ['causality', 'Causality'], ['narrative', 'Analysis & narrative'], ['audit', 'Audit trail']].map(([k, l]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div id="ctab" class="card"></div></div>${isA && cs.status === 'QC Review' ? '<div id="qcp"></div>' : ''}</div>`;
+    $$('.tabs [data-t]').forEach(b => b.onclick = () => { tab = b.dataset.t; sessionStorageSet('casetab-' + id, tab); draw(); });
+    drawTab();
+    if (editable) $('#csv').onclick = save;
+    $('#cval').onclick = () => { const v = C.validity(d); modal('Validity check — 4 minimum criteria', `<ul class="checks" style="list-style:none;padding:0">${v.checks.map(c => `<li><b class="${c.ok ? 'ok' : 'no'}">${c.ok ? '✔' : '✘'} ${esc(c.k)}</b><div class="small muted">${esc(c.hint)}</div></li>`).join('')}</ul><div class="note ${v.valid ? 'ok' : 'bad'}">${v.valid ? 'Valid ICSR — the regulatory clock runs from Day 0.' : 'Not valid yet. Keep the case open and follow up for the missing criteria.'}</div>`); };
+    $('#ccomp').onclick = () => { const m = C.completeness(d); modal('Completeness check', m.length ? `<p>${m.length} item(s) to complete before QC:</p><ul>${m.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<div class="note ok">All mandatory fields are complete. Ready to submit for QC.</div>'); };
+    $('#cdup').onclick = async () => { const sp = d.products.find(p => p.role === 'Suspect') || {}, ev = d.events[0] || {}; const r = await api('POST', '/api/duplicates', { drug: sp.name, event: ev.pt || ev.verbatim, sex: d.patient.sex, age: d.patient.age, initials: d.patient.initials, country: d.general.country, reporter: (d.reporters[0] || {}).lastName, doi: d.general.literature && d.general.literature.doi, pmid: d.general.literature && d.general.literature.pmid, excludeId: cs.id }); modal('Duplicate check', r.length ? `<table class="stack"><thead><tr><th>Case</th><th>Score</th><th>Matched on</th></tr></thead><tbody>${r.map(x => `<tr><td><a class="mono" href="#case-${x.id}">${esc(x.caseNo)}</a></td><td>${scoreBar(x.score)} ${x.score} <span class="chip ${x.score >= 70 ? 'r' : x.score >= 45 ? 'a' : 'm'}">${esc(x.verdict)}</span></td><td class="small">${esc(x.why.join(', '))}</td></tr>`).join('')}</tbody></table>` : '<div class="note ok">No potential duplicates.</div>'); };
+    $('#cnar').onclick = () => { const t = autoNarrative(d, cs); const m = modal('Auto-narrative (draft)', `<p class="small muted">Generated from the structured fields. Edit it in the Analysis tab — a narrative must read as a clinical story, not a list.</p><textarea id="ntx" style="min-height:260px">${esc(t)}</textarea>`, [{ label: 'Copy', onClick: () => copyText($('#ntx').value) }, ...(editable ? [{ label: 'Insert into narrative', cls: 'pri', onClick: c => { d.analysis.narrative = $('#ntx').value; dirty = true; c(); tab = 'narrative'; draw(); } }] : [])]); };
+    $('#ccio').onclick = () => modal('CIOMS-I form (preview)', cioms(d, cs), [{ label: 'Copy as text', onClick: () => copyText($('.cioms').innerText) }], { wide: true });
+    $('#cxml').onclick = () => { const x = e2b(d, cs); modal('E2B(R3) ICSR — simplified training XML', `<p class="small muted">Key ICH E2B(R3) elements for learning the data structure. Not a submission-ready message.</p><pre>${esc(x)}</pre>`, [{ label: 'Copy XML', cls: 'pri', onClick: () => copyText(x) }], { wide: true }); };
+    $('#ccm').onclick = () => commentsBox('case', cs.id);
+    if ($('#csub')) $('#csub').onclick = async () => { if (dirty) await save(); if (!await confirmBox('Submit for QC', 'Submit ' + cs.caseNo + ' for QC / medical review? It will be locked until reviewed.')) return; try { await api('POST', '/api/cases/' + cs.id + '/workflow', { action: 'submit' }); toast('Submitted for QC'); router(); } catch (e) { toast(e.message, true); } };
+    if ($('#cdel')) $('#cdel').onclick = async () => { if (!await confirmBox('Delete case', 'Delete ' + cs.caseNo + '? This is recorded in the audit trail.')) return; await api('POST', '/api/cases/' + cs.id + '/workflow', { action: 'delete', reason: 'Deleted by user' }); location.hash = 'cases'; };
+    if ($('#qcp')) drawQC();
+  };
+  const save = async () => {
+    try { const r = await api('PUT', '/api/cases/' + cs.id, { data: d, version: cs.version }); Object.assign(cs, r); d = cs.data; dirty = false; toast('Saved · ' + r.changes + ' change(s) audited'); draw(); }
+    catch (e) { toast(e.message, true); }
+  };
+  const bind = el => {
+    $$('[data-b]', el).forEach(inp => {
+      if (!editable) inp.disabled = true;
+      const h = () => { let v = inp.type === 'checkbox' ? inp.checked : inp.value; if (inp.type === 'number' && v !== '') v = Number(v); setP(d, inp.dataset.b, v); dirty = true;
+        if (inp.dataset.b === 'patient.age' || inp.dataset.b === 'patient.ageUnit') { d.patient.ageGroup = C.ageGroup(d.patient.age, d.patient.ageUnit); const g = $('[data-b="patient.ageGroup"]'); if (g) g.value = d.patient.ageGroup; }
+        if (inp.dataset.redraw) drawTab(); };
+      inp.addEventListener(inp.tagName === 'SELECT' || inp.type === 'checkbox' ? 'change' : 'input', h);
+    });
+  };
+  function drawTab() {
+    const el = $('#ctab'); const g = d.general, p = d.patient;
+    if (tab === 'general') {
+      el.innerHTML = `<div class="sect"><h3>General information</h3><div class="grid">${fld('Initial receipt date (Day 0)*', 'general.initialReceipt', g.initialReceipt, 'date')}${fld('Latest receipt date', 'general.latestReceipt', g.latestReceipt, 'date')}${fld('Report type*', 'general.reportType', g.reportType, '', ['Literature', 'Spontaneous', 'Study', 'Solicited', 'Regulatory authority'])}${fld('Country of occurrence*', 'general.country', g.country)}${fld('Language', 'general.language', g.language)}${fld('Number of patients in source', 'general.numberOfPatients', g.numberOfPatients, 'number')}</div>
+      <div class="row" style="margin-top:10px">${chk('Follow-up information', 'general.followUp', g.followUp)}${chk('Aggregated safety data', 'general.aggregated', g.aggregated)}</div></div>
+      ${g.literature ? `<div class="sect"><h3>Literature information</h3><p style="margin:0">${esc(g.literature.citation)}</p><div class="row small" style="margin-top:6px">${g.literature.doi ? `<a href="https://doi.org/${encodeURI(g.literature.doi)}" target="_blank" rel="noopener">doi:${esc(g.literature.doi)}</a>` : ''}${g.literature.itemId ? `<a href="#item-${g.literature.itemId}">Open source article</a>` : ''}</div></div>` : ''}
+      <div class="sect"><h3>Reporter information <span class="sp"></span>${editable ? '<button class="btn sm" id="addrep">+ Reporter</button>' : ''}</h3>${d.reporters.map((r, i) => `<div class="rep"><div class="row" style="margin-bottom:8px"><b>${i === 0 ? 'Primary reporter' : 'Reporter ' + (i + 1)}</b><span class="sp"></span>${editable && i ? `<button class="btn sm dan" data-rr="${i}">Remove</button>` : ''}</div><div class="grid">${fld('Title', `reporters.${i}.title`, r.title, '', ['Dr', 'Prof', 'Mr', 'Ms', 'Mrs'])}${fld('First name', `reporters.${i}.firstName`, r.firstName)}${fld('Last name*', `reporters.${i}.lastName`, r.lastName)}${fld('Qualification*', `reporters.${i}.qualification`, r.qualification, '', ['Physician', 'Pharmacist', 'Other health professional', 'Lawyer', 'Consumer'])}${fld('Institution', `reporters.${i}.institution`, r.institution)}${fld('City', `reporters.${i}.city`, r.city)}${fld('Country', `reporters.${i}.country`, r.country)}</div></div>`).join('')}</div>`;
+      if ($('#addrep')) $('#addrep').onclick = () => { d.reporters.push({ title: '', firstName: '', lastName: '', qualification: '', institution: '', city: '', country: '', primary: false }); dirty = true; drawTab(); };
+      $$('[data-rr]').forEach(b => b.onclick = () => { d.reporters.splice(+b.dataset.rr, 1); dirty = true; drawTab(); });
+    }
+    if (tab === 'patient') {
+      const bmi = p.weight && p.height ? (p.weight / ((p.height / 100) ** 2)).toFixed(1) : '';
+      el.innerHTML = `<div class="sect"><h3>Patient information</h3><div class="grid">${fld('Initials', 'patient.initials', p.initials)}${fld('Date of birth', 'patient.dob', p.dob, 'date')}${fld('Age at onset', 'patient.age', p.age, 'number')}${fld('Age unit', 'patient.ageUnit', p.ageUnit, '', ['Years', 'Months', 'Days'])}<label class="f">Age group (auto)<input data-b="patient.ageGroup" value="${esc(p.ageGroup)}" readonly></label>${fld('Sex', 'patient.sex', p.sex, '', ['Male', 'Female', 'Unknown'])}${fld('Weight (kg)', 'patient.weight', p.weight, 'number')}${fld('Height (cm)', 'patient.height', p.height, 'number')}<label class="f">BMI (auto)<input value="${bmi}" readonly></label>${fld('Pregnancy', 'patient.pregnant', p.pregnant, '', ['Not applicable', 'Pregnant', 'Not pregnant', 'Unknown'])}${fld('Gestational age at exposure', 'patient.gestation', p.gestation)}</div></div>
+      ${listSect('Relevant medical history', 'patient.history', p.history, [['Condition', 'condition'], ['Start', 'start', 'date'], ['Ongoing', 'ongoing', '', ['Yes', 'No', 'Unknown']], ['Notes', 'notes']], { condition: '', start: '', ongoing: '', notes: '' })}
+      ${listSect('Lab data', 'patient.labs', p.labs, [['Test', 'test'], ['Result', 'result'], ['Unit', 'unit'], ['Date', 'date', 'date'], ['Normal range', 'normal']], { test: '', result: '', unit: '', date: '', normal: '' })}
+      <div class="sect"><h3>Death details</h3>${chk('Patient died', 'patient.death.died', p.death.died)}<div class="grid" style="margin-top:8px">${fld('Date of death', 'patient.death.date', p.death.date, 'date')}${fld('Cause of death', 'patient.death.cause', p.death.cause)}${fld('Autopsy', 'patient.death.autopsy', p.death.autopsy, '', ['Yes', 'No', 'Unknown'])}</div></div>
+      <div class="sect"><h3>Parent information (parent–child / foetal exposure cases)</h3>${chk('Parent-child case', 'patient.parent.applicable', p.parent.applicable)}<div class="grid" style="margin-top:8px">${fld('Parent initials', 'patient.parent.initials', p.parent.initials)}${fld('Parent age', 'patient.parent.age', p.parent.age, 'number')}${fld('Parent sex', 'patient.parent.sex', p.parent.sex, '', ['Female', 'Male'])}${fld('Last menstrual period', 'patient.parent.lmp', p.parent.lmp, 'date')}${fld('Notes', 'patient.parent.notes', p.parent.notes, 'area')}</div></div>`;
+    }
+    if (tab === 'products') {
+      el.innerHTML = `<div class="row" style="margin-bottom:10px"><p class="small muted" style="margin:0">Mark each product's role. Only drugs the reporter suspects are "Suspect"; others the patient was taking are "Concomitant".</p><span class="sp"></span>${editable ? '<button class="btn" id="addp">+ Product</button>' : ''}</div>` +
+      (d.products.map((x, i) => `<div class="rep"><div class="row" style="margin-bottom:8px"><b>Product ${i + 1}: ${esc(x.name || 'unnamed')}</b><span class="chip ${x.role === 'Suspect' ? 'r' : ''}">${esc(x.role)}</span><span class="sp"></span>${editable ? `<button class="btn sm dan" data-rp="${i}">Remove</button>` : ''}</div><div class="grid">
+        ${fld('Role*', `products.${i}.role`, x.role, '', ['Suspect', 'Interacting', 'Concomitant', 'Treatment'])}${fld('Product name*', `products.${i}.name`, x.name)}${fld('Dose', `products.${i}.dose`, x.dose)}${fld('Unit', `products.${i}.doseUnit`, x.doseUnit, '', ['mg', 'g', 'mcg', 'mL', 'IU', 'units', 'mg/kg'])}${fld('Frequency', `products.${i}.frequency`, x.frequency, '', ['Once daily', 'Twice daily', 'Three times daily', 'Four times daily', 'Weekly', 'As needed', 'Single dose', 'Unknown'])}${fld('Route', `products.${i}.route`, x.route, '', ROUTES)}${fld('Formulation', `products.${i}.form`, x.form)}${fld('Indication', `products.${i}.indication`, x.indication)}${fld('Start date', `products.${i}.start`, x.start, 'date')}${fld('Stop date', `products.${i}.stop`, x.stop, 'date')}${fld('Action taken' + (x.role === 'Suspect' ? '*' : ''), `products.${i}.actionTaken`, x.actionTaken, '', ACTIONS)}${fld('Dechallenge', `products.${i}.dechallenge`, x.dechallenge, '', ['Positive', 'Negative', 'Not applicable', 'Unknown'])}${fld('Rechallenge', `products.${i}.rechallenge`, x.rechallenge, '', ['Positive', 'Negative', 'Not done', 'Unknown'])}${fld('Lot / batch', `products.${i}.lot`, x.lot)}</div></div>`).join('') || '<div class="empty">No products. Add the suspect drug first.</div>');
+      if ($('#addp')) $('#addp').onclick = () => { d.products.push({ role: d.products.some(x => x.role === 'Suspect') ? 'Concomitant' : 'Suspect', name: '', dose: '', doseUnit: 'mg', frequency: '', route: '', form: '', indication: '', start: '', stop: '', actionTaken: '', dechallenge: '', rechallenge: '', lot: '' }); dirty = true; drawTab(); };
+      $$('[data-rp]').forEach(b => b.onclick = () => { d.products.splice(+b.dataset.rp, 1); dirty = true; drawTab(); });
+      $$('[data-b$=".role"]').forEach(s => s.dataset.redraw = 1);
+    }
+    if (tab === 'events') {
+      el.innerHTML = `<div class="row" style="margin-bottom:10px"><p class="small muted" style="margin:0">Enter the reporter's verbatim term, then code it. Seriousness is per event (ICH E2A criteria).</p><span class="sp"></span>${editable ? '<button class="btn" id="adde">+ Event</button>' : ''}</div>` +
+      (d.events.map((x, i) => `<div class="rep"><div class="row" style="margin-bottom:8px"><b>Event ${i + 1}</b>${x.pt ? `<span class="chip t">${esc(x.pt)}</span><span class="small muted">${esc(x.soc)}</span>` : '<span class="chip a">Not coded</span>'}<span class="sp"></span>${editable ? `<button class="btn sm dan" data-re="${i}">Remove</button>` : ''}</div>
+        <div class="grid"><label class="f req" style="grid-column:span 2"><span class="rq">Verbatim term (as reported)</span><div class="row" style="flex-wrap:nowrap;margin-top:3px"><input data-b="events.${i}.verbatim" value="${esc(x.verbatim)}"><button class="btn" data-code="${i}" type="button">Code</button></div><div id="sg${i}"></div></label>
+        <label class="f req"><span class="rq">Coded term (PT)</span><input value="${esc(x.pt)}" readonly></label><label class="f">System organ class<input value="${esc(x.soc)}" readonly></label>
+        ${fld('Onset date', `events.${i}.onset`, x.onset, 'date')}${fld('Stop date', `events.${i}.stop`, x.stop, 'date')}${fld('Outcome*', `events.${i}.outcome`, x.outcome, '', OUTCOMES)}${fld('Expectedness (vs RSI)*', `events.${i}.expectedness`, x.expectedness, '', ['Listed', 'Unlisted', 'Unknown'])}</div>
+        <div style="margin-top:10px"><b class="small">Seriousness criteria</b><div class="row" style="margin-top:4px">${Object.entries(SERLAB).map(([k, l]) => chk(l, `events.${i}.serious.${k}`, x.serious && x.serious[k])).join('')}</div></div></div>`).join('') || '<div class="empty">No events yet.</div>');
+      const susNames = d.products.filter(x => ['Suspect', 'Interacting'].includes(x.role) && x.name).map(x => x.name);
+      if (susNames.length) { el.insertAdjacentHTML('afterbegin', '<div class="sect" id="rsibox"><h3>Reference safety information (training RSI)</h3><div class="small muted">Loading…</div></div>'); Promise.all(susNames.map(n => api('GET', '/api/rsi?drug=' + encodeURIComponent(n)))).then(rs => { const b = $('#rsibox'); if (b) b.innerHTML = '<h3>Reference safety information (training RSI)</h3>' + rs.map((r, k) => `<p class="small" style="margin:4px 0"><b>${esc(r.product || susNames[k])}</b> — listed: ${r.listed ? esc(r.listed.join(', ')) : '<span class="muted">no RSI on file for this product (treat as unlisted)</span>'}</p>`).join('') + '<p class="small muted" style="margin:4px 0 0">An event is "Listed" only if its coded term appears in the RSI of the suspect product.</p>'; }); }
+      if ($('#adde')) $('#adde').onclick = () => { d.events.push({ verbatim: '', pt: '', soc: '', onset: '', stop: '', outcome: '', serious: {}, expectedness: '', reporterCausality: '', causality: '' }); dirty = true; drawTab(); };
+      $$('[data-re]').forEach(b => b.onclick = () => { d.events.splice(+b.dataset.re, 1); dirty = true; drawTab(); });
+      $$('[data-code]').forEach(b => b.onclick = async () => {
+        if (!editable) return; const i = +b.dataset.code; const r = await api('GET', '/api/dictionary?q=' + encodeURIComponent(d.events[i].verbatim || ''));
+        $('#sg' + i).innerHTML = r.results.length ? `<div class="sugg">${r.results.map((x, k) => `<button type="button" data-k="${k}"><b>${esc(x.pt)}</b> <span class="small muted">· ${esc(x.soc)}${x.via === 'synonym' ? ' · via synonym' : ''}</span></button>`).join('')}</div>` : '<div class="small no">No match in the practice coding list — try a medical synonym.</div>';
+        $$('#sg' + i + ' [data-k]').forEach(btn => btn.onclick = () => { const t = r.results[+btn.dataset.k]; d.events[i].pt = t.pt; d.events[i].soc = t.soc; dirty = true; drawTab(); });
+      });
+    }
+    if (tab === 'causality') {
+      const sus = d.products.filter(x => x.role === 'Suspect' || x.role === 'Interacting').map(x => x.name).join(', ') || 'the suspect drug';
+      const nsc = NARANJO.reduce((s, q, i) => s + (d.analysis.naranjo[i] === 'y' ? q[1] : d.analysis.naranjo[i] === 'n' ? q[2] : q[3]), 0);
+      const ncat = nsc >= 9 ? 'Definite' : nsc >= 5 ? 'Probable' : nsc >= 1 ? 'Possible' : 'Doubtful';
+      el.innerHTML = `<div class="sect"><h3>Event assessment — ${esc(sus)}</h3>${d.events.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Event</th><th>Reporter causality</th><th>Company causality (WHO-UMC)*</th></tr></thead><tbody>${d.events.map((x, i) => `<tr><td>${esc(x.pt || x.verbatim)}</td><td><select data-b="events.${i}.reporterCausality"><option></option>${['Related', 'Not related', 'Not reported'].map(o => `<option ${x.reporterCausality === o ? 'selected' : ''}>${o}</option>`).join('')}</select></td><td><select data-b="events.${i}.causality"><option></option>${CAUS.map(o => `<option ${x.causality === o ? 'selected' : ''}>${o}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Add events first.</p>'}</div>
+      <div class="sect"><h3>Naranjo calculator <span class="sp"></span><span class="chip t">Score ${nsc} · ${ncat}</span></h3><table class="stack"><thead><tr><th>Question</th><th>Yes</th><th>No</th><th>Don't know</th></tr></thead><tbody>${NARANJO.map((q, i) => `<tr><td class="small">${i + 1}. ${esc(q[0])}</td>${['y', 'n', 'u'].map((o, k) => `<td><label class="row small"><input type="radio" name="nr${i}" value="${o}" ${(d.analysis.naranjo[i] || 'u') === o ? 'checked' : ''} ${editable ? '' : 'disabled'}> ${q[k + 1] > 0 ? '+' : ''}${q[k + 1]}</label></td>`).join('')}</tr>`).join('')}</tbody></table><p class="small muted">≥9 definite · 5–8 probable · 1–4 possible · ≤0 doubtful</p></div>
+      <div class="sect"><h3>WHO-UMC quick guide</h3><p class="small" style="margin:0"><b>Certain</b>: plausible time, not explained by disease or other drugs, positive dechallenge, definitive rechallenge if needed. <b>Probable</b>: reasonable time, unlikely other cause, positive dechallenge. <b>Possible</b>: reasonable time, but disease or other drugs could explain it. <b>Unlikely</b>: improbable time relationship. <b>Conditional</b>: more data being examined. <b>Unassessable</b>: insufficient or contradictory information.</p></div>`;
+      $$('input[name^=nr]').forEach(r => r.onchange = () => { d.analysis.naranjo[r.name.slice(2)] = r.value; dirty = true; drawTab(); });
+    }
+    if (tab === 'narrative') {
+      el.innerHTML = `<div class="sect"><h3>Case narrative <span class="sp"></span>${editable ? '<button class="btn sm" id="gen">Generate draft</button>' : ''}</h3><p class="small muted" style="margin-top:0">Chronological: source and reporter → patient → history → drug (dose, route, start, indication) → event onset, investigations, treatment → action taken, dechallenge → outcome → reporter's causality.</p><textarea data-b="analysis.narrative" style="min-height:280px">${esc(d.analysis.narrative)}</textarea><div class="small muted" id="nlen">${(d.analysis.narrative || '').length} characters</div></div>
+      <div class="sect"><h3>Reporter's comment</h3><textarea data-b="analysis.reporterComment">${esc(d.analysis.reporterComment)}</textarea></div>
+      <div class="sect"><h3>Company comment</h3><textarea data-b="analysis.companyComment" placeholder="Company's medical assessment: seriousness, expectedness, causality and any confounders.">${esc(d.analysis.companyComment)}</textarea></div>`;
+      if ($('#gen')) $('#gen').onclick = () => { d.analysis.narrative = autoNarrative(d, cs); dirty = true; drawTab(); };
+      const ta = $('[data-b="analysis.narrative"]'); ta.addEventListener('input', () => $('#nlen').textContent = ta.value.length + ' characters');
+    }
+    if (tab === 'audit') { api('GET', '/api/audit?entity=case&id=' + cs.id).then(r => { el.innerHTML = auditTable(r); }); return; }
+    bind(el);
+    $$('[data-lr]', el).forEach(b => b.onclick = () => { const arr = getP(d, b.dataset.lr); arr.splice(+b.dataset.i, 1); dirty = true; drawTab(); });
+    $$('[data-la]', el).forEach(b => b.onclick = () => { getP(d, b.dataset.la).push(JSON.parse(b.dataset.tpl)); dirty = true; drawTab(); });
+  }
+  function listSect(t, path, arr, cols, tpl) {
+    return `<div class="sect"><h3>${esc(t)}<span class="sp"></span>${editable ? `<button class="btn sm" data-la="${path}" data-tpl='${esc(JSON.stringify(tpl))}'>+ Add</button>` : ''}</h3>${arr.length ? arr.map((r, i) => `<div class="grid" style="margin-bottom:8px;align-items:end">${cols.map(c => fld(c[0], `${path}.${i}.${c[1]}`, r[c[1]], c[2] || 'text', c[3])).join('')}${editable ? `<button class="btn sm dan" data-lr="${path}" data-i="${i}">Remove</button>` : ''}</div>`).join('') : '<p class="muted small" style="margin:0">None entered.</p>'}</div>`;
+  }
+  async function drawQC() {
+    const g = cs.autoGrade;
+    $('#qcp').innerHTML = `<div class="card" style="position:sticky;top:70px;max-height:calc(100vh - 90px);overflow-y:auto"><h2 style="margin-bottom:8px">QC / medical review</h2>
+    ${g ? `<div class="note ${g.score >= 85 ? 'ok' : g.score >= 60 ? '' : 'bad'}"><b>Auto-QC vs answer key: ${g.score}/100</b> · ${g.points.filter(p => !p.ok).length} field(s) differ</div>
+      <table class="small" style="margin-top:8px"><thead><tr><th></th><th>Field</th><th>Answer key</th><th>Student</th></tr></thead><tbody>${g.points.map(p => `<tr><td class="${p.ok ? 'ok' : 'no'}"><b>${p.ok ? '✔' : '✘'}</b></td><td>${esc(p.label)}</td><td>${esc(p.expected)}</td><td class="${p.ok ? '' : 'no'}">${esc(p.actual)}</td></tr>`).join('')}</tbody></table>
+      <details class="small" style="margin:8px 0"><summary>Model answer note</summary><p>${esc(g.note || '')}</p></details>` : '<p class="small muted">No answer key for this case (booked in manually). Score it against the checklist.</p><ul class="small" style="padding-left:18px"><li>Validity &amp; seriousness</li><li>Suspect vs concomitant roles</li><li>Event coding</li><li>Dates, dose, outcome</li><li>Narrative</li><li>Causality &amp; expectedness</li><li>Duplicate check</li></ul>'}
+    <label class="f">Score (0–100)<input type="number" id="qsc" min="0" max="100" value="${g ? g.score : ''}"></label>
+    <label class="f" style="margin-top:8px">Feedback to student<textarea id="qfb" style="min-height:110px">${esc(g ? g.feedback : '')}</textarea></label>
+    <div class="row" style="margin-top:10px"><button class="btn dan" id="qret">Return for correction</button><span class="sp"></span><button class="btn pri" id="qok">Approve & close</button></div></div>`;
+    const go = async action => { try { await api('POST', '/api/cases/' + cs.id + '/workflow', { action, score: $('#qsc').value, feedback: $('#qfb').value }); toast(action === 'approve' ? 'Case approved & closed' : 'Returned to student'); location.hash = 'review'; } catch (e) { toast(e.message, true); } };
+    $('#qret').onclick = () => { if (!$('#qfb').value.trim()) return toast('Write feedback before returning', true); go('return'); };
+    $('#qok').onclick = () => go('approve');
+  }
+  window.onbeforeunload = () => dirty ? true : undefined;
+  window.addEventListener('hashchange', function off() { if (dirty && !location.hash.startsWith('#case-' + id)) toast('Unsaved changes on ' + cs.caseNo + ' were discarded', true); window.onbeforeunload = null; window.removeEventListener('hashchange', off); }, { once: true });
+  draw();
+};
+function sessionStorageGet(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
+function sessionStorageSet(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} }
+
+function autoNarrative(d, cs) {
+  const p = d.patient, g = d.general, r = d.reporters[0] || {};
+  const who = [p.age !== '' && p.age != null ? p.age + '-' + (p.ageUnit || 'year').toLowerCase().replace(/s$/, '') + '-old' : 'An adult', (p.sex || 'patient').toLowerCase()].join(' ');
+  const sus = d.products.filter(x => ['Suspect', 'Interacting'].includes(x.role)), con = d.products.filter(x => x.role === 'Concomitant');
+  const drugTxt = x => `${x.name}${x.dose ? ' ' + x.dose + ' ' + (x.doseUnit || '') : ''}${x.frequency ? ' ' + x.frequency.toLowerCase() : ''}${x.route ? ' (' + x.route.toLowerCase() + ')' : ''}${x.indication ? ' for ' + x.indication : ''}${x.start ? ' from ' + fmtD(x.start) : ''}`;
+  let t = `This ${g.reportType.toLowerCase()} case (${cs.caseNo}) was received on ${fmtD(g.initialReceipt)}${g.literature ? ' from the published article: ' + g.literature.citation.replace(/\.$/, '') : ''}. It was reported by ${[r.title, r.firstName, r.lastName].filter(Boolean).join(' ') || 'a reporter'}${r.qualification ? ' (' + r.qualification.toLowerCase() + ')' : ''} in ${g.country || 'an unknown country'}${g.followUp ? '. This is follow-up information for case ' + cs.linkedTo : ''}.\n\n`;
+  t += `A ${who}${p.initials ? ' (initials ' + p.initials + ')' : ''}${p.weight ? ', weight ' + p.weight + ' kg' : ''}`;
+  t += p.history.length ? ` with a medical history of ${p.history.map(h => h.condition).filter(Boolean).join(', ')}` : '';
+  t += sus.length ? ` received ${sus.map(drugTxt).join(' and ')}.` : '.';
+  t += con.length ? ` Concomitant medications included ${con.map(x => x.name).join(', ')}.` : ' No concomitant medications were reported.';
+  t += '\n\n';
+  d.events.forEach(e => { const sc = Object.entries(e.serious || {}).filter(([, v]) => v).map(([k]) => SERLAB[k].toLowerCase()); t += `${e.onset ? 'On ' + fmtD(e.onset) : 'Subsequently'}, the patient experienced ${(e.verbatim || e.pt || 'an event').toLowerCase()}${e.pt ? ' (coded: ' + e.pt + ')' : ''}${sc.length ? ', assessed as serious (' + sc.join(', ') + ')' : ', assessed as non-serious'}. `; });
+  if (p.labs.length) t += `Relevant investigations: ${p.labs.map(l => `${l.test} ${l.result}${l.unit ? ' ' + l.unit : ''}${l.date ? ' (' + fmtD(l.date) + ')' : ''}`).join('; ')}. `;
+  t += '\n\n';
+  sus.forEach(x => { if (x.actionTaken) t += `Action taken with ${x.name}: ${x.actionTaken.toLowerCase()}${x.dechallenge ? '; dechallenge ' + x.dechallenge.toLowerCase() : ''}${x.rechallenge ? '; rechallenge ' + x.rechallenge.toLowerCase() : ''}. `; });
+  const out = d.events.map(e => e.outcome && `${(e.pt || e.verbatim).toLowerCase()}: ${e.outcome.toLowerCase()}`).filter(Boolean);
+  if (out.length) t += `Outcome — ${out.join('; ')}. `;
+  if (p.death.died) t += `The patient died${p.death.date ? ' on ' + fmtD(p.death.date) : ''}${p.death.cause ? ' due to ' + p.death.cause : ''}; autopsy: ${(p.death.autopsy || 'unknown').toLowerCase()}. `;
+  const rc = d.events.filter(e => e.reporterCausality).map(e => `${(e.pt || e.verbatim).toLowerCase()} — ${e.reporterCausality.toLowerCase()}`);
+  if (rc.length) t += `\n\nThe reporter assessed causality as: ${rc.join('; ')}.`;
+  return t.trim();
+}
+function cioms(d, cs) {
+  const p = d.patient, sus = d.products.filter(x => ['Suspect', 'Interacting'].includes(x.role)), con = d.products.filter(x => x.role === 'Concomitant'), r = d.reporters[0] || {};
+  const ser = k => d.events.some(e => e.serious && e.serious[k]) ? '☒' : '☐';
+  return `<div class="scroll"><table class="cioms"><tr><td colspan="6" style="text-align:center"><b style="font-size:13px;color:var(--ink)">CIOMS FORM — SUSPECT ADVERSE REACTION REPORT</b><span class="mono">${esc(cs.caseNo)}</span></td></tr>
+  <tr><td colspan="6"><b>I. REACTION INFORMATION</b></td></tr>
+  <tr><td><b>1. Patient initials</b>${esc(p.initials || 'UNK')}</td><td><b>1a. Country</b>${esc(d.general.country)}</td><td><b>2. Date of birth</b>${esc(p.dob || 'UNK')}</td><td><b>2a. Age</b>${esc(p.age)} ${esc(p.ageUnit)}</td><td><b>3. Sex</b>${esc(p.sex)}</td><td><b>4–6. Reaction onset</b>${esc((d.events[0] || {}).onset || 'UNK')}</td></tr>
+  <tr><td colspan="4"><b>7 + 13. Describe reaction(s), relevant tests / lab data</b>${esc(d.events.map(e => e.pt || e.verbatim).join(', '))}<br><br>${esc((d.analysis.narrative || '').slice(0, 1400))}</td><td colspan="2"><b>8–12. Check all appropriate</b>${ser('death')} Patient died<br>${ser('hospitalisation')} Hospitalisation<br>${ser('disability')} Disability / incapacity<br>${ser('lifeThreatening')} Life-threatening<br>${ser('congenital')} Congenital anomaly<br>${ser('ime')} Medically important</td></tr>
+  <tr><td colspan="6"><b>II. SUSPECT DRUG(S) INFORMATION</b></td></tr>
+  <tr><td colspan="3"><b>14. Suspect drug(s)</b>${esc(sus.map(x => x.name).join('; '))}</td><td><b>15. Daily dose</b>${esc(sus.map(x => [x.dose, x.doseUnit, x.frequency].filter(Boolean).join(' ')).join('; '))}</td><td><b>16. Route</b>${esc(sus.map(x => x.route).join('; '))}</td><td><b>17. Indication</b>${esc(sus.map(x => x.indication).join('; '))}</td></tr>
+  <tr><td colspan="2"><b>18. Therapy dates</b>${esc(sus.map(x => (x.start || '?') + ' – ' + (x.stop || '?')).join('; '))}</td><td colspan="2"><b>20. Abated after stopping?</b>${esc(sus.map(x => x.dechallenge || 'UNK').join('; '))}</td><td colspan="2"><b>21. Reappeared on reintroduction?</b>${esc(sus.map(x => x.rechallenge || 'UNK').join('; '))}</td></tr>
+  <tr><td colspan="6"><b>III. CONCOMITANT DRUG(S) AND HISTORY</b></td></tr>
+  <tr><td colspan="3"><b>22. Concomitant drugs</b>${esc(con.map(x => x.name + (x.dose ? ' ' + x.dose + ' ' + x.doseUnit : '')).join('; ') || 'None reported')}</td><td colspan="3"><b>23. Other relevant history</b>${esc(p.history.map(h => h.condition).join('; ') || 'None reported')}</td></tr>
+  <tr><td colspan="6"><b>IV. MANUFACTURER INFORMATION</b></td></tr>
+  <tr><td colspan="2"><b>24a. Name and address of reporter</b>${esc([r.title, r.firstName, r.lastName].filter(Boolean).join(' '))}<br>${esc(r.institution)}</td><td><b>24b. MFR control no.</b>${esc(cs.caseNo)}</td><td><b>24c. Date received</b>${esc(d.general.initialReceipt)}</td><td><b>24d. Report source</b>${esc(d.general.reportType)}</td><td><b>25a. Report type</b>${d.general.followUp ? 'Follow-up' : 'Initial'}</td></tr></table></div>`;
+}
+function e2b(d, cs) {
+  const x = s => String(s ?? '').replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
+  const dt = s => (s || '').replace(/-/g, '');
+  const p = d.patient, r = d.reporters[0] || {};
+  const sexC = { Male: 1, Female: 2 }[p.sex] || 0;
+  const outC = { Recovered: 1, Recovering: 2, 'Not recovered': 3, 'Recovered with sequelae': 4, Fatal: 5, Unknown: 0 };
+  const roleC = { Suspect: 1, Concomitant: 2, Interacting: 3, Treatment: 4 };
+  const actC = { 'Drug withdrawn': 1, 'Dose reduced': 2, 'Dose increased': 3, 'Dose not changed': 4, Unknown: 0, 'Not applicable': 9 };
+  const typeC = { Spontaneous: 1, Study: 2, Literature: 1, Solicited: 2, 'Regulatory authority': 1 }[d.general.reportType] || 1;
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<!-- DocVigil training export: ICH E2B(R3) element map (simplified) -->
+<ichicsr>
+  <C.1.1 safetyReportId>${x(cs.caseNo)}</C.1.1>
+  <C.1.3 typeOfReport>${typeC}</C.1.3>
+  <C.1.4 dateFirstReceived>${dt(d.general.initialReceipt)}</C.1.4>
+  <C.1.5 dateMostRecent>${dt(d.general.latestReceipt)}</C.1.5>
+  <C.1.7 fulfilExpeditedCriteria>${C.seriousness(d) ? 'true' : 'false'}</C.1.7>
+  ${d.general.literature ? `<C.4.r.1 literatureReference>${x(d.general.literature.citation)}</C.4.r.1>` : ''}
+  <C.2.r primarySource>
+    <C.2.r.1.2 givenName>${x(r.firstName)}</C.2.r.1.2>
+    <C.2.r.1.4 familyName>${x(r.lastName)}</C.2.r.1.4>
+    <C.2.r.2.1 organisation>${x(r.institution)}</C.2.r.2.1>
+    <C.2.r.3 countryCode>${x(r.country || d.general.country)}</C.2.r.3>
+    <C.2.r.4 qualification>${x(r.qualification)}</C.2.r.4>
+  </C.2.r>
+  <D patient>
+    <D.1 initials>${x(p.initials)}</D.1>
+    <D.2.2a ageValue>${x(p.age)}</D.2.2a><D.2.2b ageUnit>${x(p.ageUnit)}</D.2.2b>
+    <D.2.3 ageGroup>${x(p.ageGroup)}</D.2.3>
+    <D.3 weightKg>${x(p.weight)}</D.3><D.4 heightCm>${x(p.height)}</D.4>
+    <D.5 sex>${sexC}</D.5>
+${p.history.map(h => `    <D.7.1.r medicalHistory><D.7.1.r.1b term>${x(h.condition)}</D.7.1.r.1b><D.7.1.r.3 continuing>${x(h.ongoing)}</D.7.1.r.3></D.7.1.r>`).join('\n')}
+    ${p.death.died ? `<D.9 death><D.9.1 date>${dt(p.death.date)}</D.9.1><D.9.2.r.2 cause>${x(p.death.cause)}</D.9.2.r.2><D.9.3 autopsy>${x(p.death.autopsy)}</D.9.3></D.9>` : ''}
+  </D>
+${d.events.map((e, i) => `  <E.i reaction id="${i + 1}">
+    <E.i.1.1a verbatim>${x(e.verbatim)}</E.i.1.1a>
+    <E.i.2.1b codedTerm>${x(e.pt)}</E.i.2.1b>
+    <E.i.3.2 seriousness death="${!!(e.serious || {}).death}" lifeThreatening="${!!(e.serious || {}).lifeThreatening}" hospitalisation="${!!(e.serious || {}).hospitalisation}" disability="${!!(e.serious || {}).disability}" congenital="${!!(e.serious || {}).congenital}" otherMedicallyImportant="${!!(e.serious || {}).ime}"/>
+    <E.i.4 startDate>${dt(e.onset)}</E.i.4><E.i.5 endDate>${dt(e.stop)}</E.i.5>
+    <E.i.7 outcome>${outC[e.outcome] ?? 0}</E.i.7>
+  </E.i>`).join('\n')}
+${d.products.map((g, k) => `  <G.k drug id="${k + 1}">
+    <G.k.1 characterisation>${roleC[g.role] || 1}</G.k.1>
+    <G.k.2.2 medicinalProduct>${x(g.name)}</G.k.2.2>
+    <G.k.4.r dosage><G.k.4.r.1a dose>${x(g.dose)}</G.k.4.r.1a><G.k.4.r.1b unit>${x(g.doseUnit)}</G.k.4.r.1b><G.k.4.r.10.1 route>${x(g.route)}</G.k.4.r.10.1><G.k.4.r.4 start>${dt(g.start)}</G.k.4.r.4><G.k.4.r.5 end>${dt(g.stop)}</G.k.4.r.5></G.k.4.r>
+    <G.k.7.r.1 indication>${x(g.indication)}</G.k.7.r.1>
+    <G.k.8 actionTaken>${actC[g.actionTaken] ?? 0}</G.k.8>
+${d.events.map((e, i) => `    <G.k.9.i assessment reaction="${i + 1}"><G.k.9.i.2.r.3 result>${x(e.causality)}</G.k.9.i.2.r.3></G.k.9.i>`).join('\n')}
+  </G.k>`).join('\n')}
+  <H.1 narrative>${x(d.analysis.narrative)}</H.1>
+  <H.2 reporterComments>${x(d.analysis.reporterComment)}</H.2>
+  <H.4 senderComments>${x(d.analysis.companyComment)}</H.4>
+</ichicsr>`;
+}
+
+/* ================= Instructor: review + students ================= */
+VIEWS.review = async main => {
+  title('QC review queue'); if (ME.role !== 'admin') { main.innerHTML = '<div class="note bad">Instructor access only.</div>'; return; }
+  const list = await api('GET', '/api/cases?scope=review'); reviewCount = list.length;
+  const ready = list.filter(c => c.autoScore != null);
+  main.innerHTML = head('QC review queue', 'Every practice case is compared field by field with its answer key. Approve the high scorers in one click and spend your time on the rest.', ready.length ? `<div class="row"><label class="f" style="width:150px">Approve if auto-score ≥<input type="number" id="bmin" value="85" min="0" max="100"></label><button class="btn pri" id="bulk" style="align-self:flex-end">Bulk approve</button></div>` : '') +
+  (list.length ? `<div class="card scroll"><table class="stack"><thead><tr><th>Case</th><th>Student</th><th>Article</th><th>Suspect / events</th><th>Auto-QC</th><th>Submitted</th></tr></thead><tbody>${list.map(c => `<tr class="click" onclick="location.hash='case-${c.id}'"><td class="mono">${esc(c.caseNo)}${c.serious ? ' <span class="chip r">S</span>' : ''}</td><td class="small">${esc(c.ownerEmail)}</td><td class="mono small">${esc(c.sourceKey || 'manual')}</td><td class="small">${esc((c.suspect || []).join(', '))}<div class="muted">${esc((c.events || []).join(', '))}</div></td><td>${c.autoScore != null ? scoreBar(c.autoScore) + ' <b>' + c.autoScore + '</b>' : '<span class="muted small">no key</span>'}</td><td class="small">${fmtDT(c.updated)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="card empty">Nothing waiting for QC.</div>');
+  if ($('#bulk')) $('#bulk').onclick = async () => { const min = Number($('#bmin').value); const n = ready.filter(c => c.autoScore >= min).length; if (!n) return toast('No cases at or above ' + min, true); if (!await confirmBox('Bulk approve', 'Approve and close ' + n + ' case(s) with auto-score ≥ ' + min + '? Each student gets the auto-QC feedback listing what they missed.')) return; try { const r = await api('POST', '/api/review/bulk', { minScore: min }); toast(r.approved + ' case(s) approved'); router(); } catch (e) { toast(e.message, true); } };
+};
+VIEWS.students = async main => {
+  title('Students & access'); if (ME.role !== 'admin') { main.innerHTML = '<div class="note bad">Instructor access only.</div>'; return; }
+  const [users, prog] = await Promise.all([api('GET', '/api/admin/users'), api('GET', '/api/admin/progress')]);
+  const P = Object.fromEntries(prog.map(p => [p.id, p]));
+  const sb = API.mode === 'supabase';
+  main.innerHTML = head('Students & access', 'Only emails listed here can sign in. Students choose "First time / forgot password", get a code by email and set their own password.') +
+  `<form class="card" id="af"><h2 style="margin-bottom:10px">Give access</h2><div class="grid"><label class="f req" style="grid-column:1/-1"><span class="rq">Student email(s) — one or many, separated by commas or new lines</span><textarea id="aem" style="min-height:70px" placeholder="riya@gmail.com, arjun@gmail.com"></textarea></label>
+  <label class="f">Name (single email only)<input id="anm"></label><label class="f">Batch<input id="abt" placeholder="e.g. PV Jan 2027"></label><label class="f">Access until<input type="date" id="aex"></label><label class="f">Role<select id="arl"><option value="student">Student</option><option value="admin">Instructor (full access)</option></select></label></div>
+  <div class="row" style="margin-top:12px"><span class="small muted">Then send them the DocVigil link and tell them to use <b>First time / forgot password</b>.</span><span class="sp"></span><button class="btn pri">Grant access</button></div></form>
+  <div class="card scroll" style="margin-top:14px"><div class="row" style="margin-bottom:8px"><h2>${users.length} account(s)</h2><span class="sp"></span><input id="uf" placeholder="Filter by email or batch" style="max-width:260px"></div>
+  <table class="stack" id="ut"><thead><tr><th>Email</th><th>Batch</th><th>Status</th><th>Access until</th><th>Last login</th><th>Screening accuracy</th><th>Cases</th><th>Avg QC score</th><th>Actions</th></tr></thead><tbody>
+  ${users.map(u => { const p = P[u.id] || {}; const exp = u.expires && u.expires < today(); return `<tr data-s="${esc((u.email + ' ' + u.batch + ' ' + u.name).toLowerCase())}"><td><b>${esc(u.name || '')}</b> ${u.role === 'admin' ? '<span class="chip a">Instructor</span>' : ''}<div class="small">${esc(u.email)}</div></td><td>${esc(u.batch)}</td><td>${u.status === 'active' && !exp ? (u.activated ? '<span class="chip g">Active</span>' : '<span class="chip a">Invited</span>') : exp ? '<span class="chip r">Expired</span>' : '<span class="chip r">Paused</span>'}</td><td><input type="date" value="${esc(u.expires)}" data-exp="${u.id}" style="min-width:140px" aria-label="Access until"></td><td class="small">${u.lastLogin ? fmtDT(u.lastLogin) : '—'}</td><td>${p.screenAcc != null ? scoreBar(p.screenAcc) + ' ' + p.screenAcc + '% <span class="small muted">(' + p.screened + ')</span>' : '—'}</td><td>${p.cases != null ? p.cases + ' (' + p.closed + ' closed)' : '—'}</td><td>${p.avgScore != null ? scoreBar(p.avgScore) + ' ' + p.avgScore : '—'}</td>
+  <td><div class="row" style="gap:6px">${u.id !== ME.id ? `<button class="btn sm" data-tog="${u.id}" data-st="${u.status}">${u.status === 'active' ? 'Pause' : 'Restore'}</button>${sb ? '' : `<button class="btn sm" data-rst="${u.id}">Reset password</button>`}<button class="btn sm dan" data-del="${u.id}">Remove</button>` : '<span class="small muted">You</span>'}</div></td></tr>`; }).join('')}</tbody></table>
+  ${sb ? '<p class="small muted">Forgotten passwords: students reset them themselves with "First time / forgot password" (a code is emailed via ZeptoMail).</p>' : ''}</div>`;
+  $('#af').onsubmit = async e => { e.preventDefault(); try { const r = await api('POST', '/api/admin/users', { emails: $('#aem').value, name: $('#anm').value, batch: $('#abt').value, expires: $('#aex').value, role: $('#arl').value }); const sk = r.added.filter(x => x.skipped).length; toast((r.added.length - sk) + ' added' + (sk ? ', ' + sk + ' already existed' : '')); router(); } catch (er) { toast(er.message, true); } };
+  $('#uf').oninput = e => $$('#ut tbody tr').forEach(tr => tr.style.display = tr.dataset.s.includes(e.target.value.toLowerCase()) ? '' : 'none');
+  $$('[data-tog]').forEach(b => b.onclick = async () => { await api('PATCH', '/api/admin/users/' + b.dataset.tog, { status: b.dataset.st === 'active' ? 'paused' : 'active' }); router(); });
+  $$('[data-rst]').forEach(b => b.onclick = async () => { if (!await confirmBox('Reset password', 'The student will set a new password with "First time / forgot password". Continue?')) return; await api('PATCH', '/api/admin/users/' + b.dataset.rst, { resetPassword: true }); toast('Password reset'); router(); });
+  $$('[data-del]').forEach(b => b.onclick = async () => { if (!await confirmBox('Remove student', sb ? 'Remove this student AND delete all their bundles and cases? To keep their work, use Pause instead.' : 'Remove this account?')) return; await api('DELETE', '/api/admin/users/' + b.dataset.del); router(); });
+  $$('[data-exp]').forEach(i => i.onchange = async () => { await api('PATCH', '/api/admin/users/' + i.dataset.exp, { expires: i.value }); toast('Access date updated'); });
+};
+
+/* ================= Help ================= */
+VIEWS.help = async main => {
+  title('How to process a case');
+  const steps = [['Get a literature bundle', 'Claim a set your instructor assigned (Assigned to me) or start one yourself from the Practice library. Each set holds 10 articles, like a weekly literature screen.'], ['Screen each article', 'Read the title and abstract (highlights: green drug, red event, blue patient) and decide: ICSR, Potential ICSR (full text needed), Non-ICSR (no identifiable patient, e.g. cohort data), Not relevant (animal / in-vitro) or Duplicate article. Tick Aggregated safety data where it applies. You see the answer key straight after saving.'], ['Article duplicate check', 'The system flags an article you already received (same DOI or title). Mark it Duplicate article and move on.'], ['Citation, authors, descriptors', 'Check every citation field, correct authors and affiliations (first author = primary reporter), add descriptors (product + sub-descriptor), then Send to book-in.'], ['Book-in & case duplicate check', 'Enter the initial information and run the duplicate search against the safety database and your own earlier cases. Decide: new case, follow-up of an existing case, or duplicate (no new case). One article can describe several patients — one case each.'], ['Case form', 'General → Patient → Products (suspect vs concomitant) → Events (verbatim, coding, seriousness, outcome, expectedness against the training RSI) → Causality → Narrative. Save often; every change is audited.'], ['Checks & submission', 'Run the Validity and Completeness checks, review CIOMS-I, then Submit for QC. Your case is compared field by field with the answer key; your instructor approves or returns it with a score and feedback.']];
+  main.innerHTML = head('How to process a literature case', 'The standard workflow this system trains, step by step.') + `<div class="split"><div class="card">${steps.map((s, i) => `<div style="display:flex;gap:14px;padding:12px 0;border-bottom:1px solid var(--line)"><span class="chip t" style="height:fit-content">${i + 1}</span><div><b>${s[0]}</b><p style="margin:4px 0 0">${s[1]}</p></div></div>`).join('')}</div>
+  <div><div class="card"><h2 style="margin-bottom:8px">Valid ICSR — 4 minimum criteria</h2><ol style="margin:0;padding-left:18px"><li>An identifiable patient</li><li>An identifiable reporter</li><li>A suspect medicinal product</li><li>An adverse reaction / event</li></ol></div>
+  <div class="card" style="margin-top:12px"><h2 style="margin-bottom:8px">Seriousness (ICH E2A)</h2><p class="small" style="margin:0">Results in death · is life-threatening · requires or prolongs hospitalisation · results in persistent disability or incapacity · is a congenital anomaly / birth defect · is medically important.</p></div>
+  <div class="card" style="margin-top:12px"><h2 style="margin-bottom:8px">Reporting clocks used here</h2><p class="small" style="margin:0">Day 0 = the date any member of the company first receives the minimum information (for literature, the date the article is identified as an ICSR). Serious: 15 calendar days. Non-serious: 90 days (EU GVP Module VI). Local rules vary — follow your company's SOP.</p></div>
+  <div class="card" style="margin-top:12px"><h2 style="margin-bottom:8px">Coding note</h2><p class="small" style="margin:0">The practice coding list contains ~150 common terms for training. Real case processing uses the licensed MedDRA dictionary.</p></div></div></div>`;
+};
+
+/* ================= Boot ================= */
+async function boot() {
+  if (!API) API = (CFG.supabaseUrl && CFG.supabaseAnonKey && window.supabase) ? supabaseAPI() : demoAPI();
+  if (!ME) { try { ME = await api('GET', '/api/me'); } catch (e) { return renderLogin(e.status === 403 ? e.message : ''); } }
+  if (ME.role === 'admin') { try { reviewCount = (await api('GET', '/api/cases?scope=review')).length; } catch (e) {} }
+  router();
+}
+window.addEventListener('hashchange', router);
+boot();
+}
+</script>
+</body>
+</html>
